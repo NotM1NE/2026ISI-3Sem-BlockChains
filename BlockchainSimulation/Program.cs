@@ -1,4 +1,5 @@
 ﻿using BlockchainSimulation.Common;
+using BlockchainSimulation.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -8,9 +9,9 @@ public class Program
 {
     static int Main(string[] args)
     {
-        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
-           ContentRootPath = AppContext.BaseDirectory 
+            ContentRootPath = AppContext.BaseDirectory
         });
 
         builder.Services.AddSettings();
@@ -21,13 +22,16 @@ public class Program
         {
             host.Start();
         }
-        catch(OptionsValidationException exception)
+        catch (OptionsValidationException exception)
         {
-            foreach(string error in exception.Failures)
+            foreach (string error in exception.Failures)
                 Console.Error.WriteLine(error);
 
             return 1;
         }
+
+        var transaction = TransactionService.Create("00000001", "00000002", 70, 1);
+        Console.WriteLine($"Transaction ID: {transaction.Id}");
 
         return 0;
     }

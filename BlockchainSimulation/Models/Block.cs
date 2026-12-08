@@ -9,5 +9,5 @@ public class Block
     public long Nonce { get; set; }
     public int Difficulty { get; set; }
     public string Hash { get; set; } = string.Empty;
-    public List<Transaction> Transactions { get; set; } = [];
+    public List<Payment> Transactions { get; set; } = [];
 }
