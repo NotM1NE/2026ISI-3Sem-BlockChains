@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="Blockchain/Blockchain.csproj" />
+  <Project Path="BlockchainSimulation/BlockchainSimulation.csproj" />
 </Solution>
