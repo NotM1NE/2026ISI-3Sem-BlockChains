@@ -9,17 +9,17 @@ public static class UserGenerator
         "Jonas", "Ieva", "Mantas", "Egle", "Austeja", "Lukas"
     };
 
-    public static List<User> Generate(int count, Random random)
+    public static List<User> Generate(int count, Random random, int minBalance, int maxBalance)
     {
         var users = new List<User>();
 
-        for (int number = 1; number <= count; number++)
+        for (int index = 0; index < count; index++)
         {
             users.Add(new User
             {
                 Name = Names[random.Next(Names.Length)],
-                PublicKey = number.ToString("x8"),
-                InitialBalance = random.Next(100, 200)
+                PublicKey = (index + 1).ToString("x8"),
+                InitialBalance = random.Next(minBalance - 1, maxBalance) + 1
             });
         }
 

@@ -1,15 +1,17 @@
 using BlockchainSimulation.Helpers;
 using BlockchainSimulation.Models;
+using BlockchainSimulation.Models.Settings;
 using BlockchainSimulation.Services;
 
 namespace BlockchainSimulation.UI;
 
 public static class ConsoleUi
 {
-    public static void Run(BlockchainService blockchain)
+    public static void Run(BlockchainService blockchain, SimulationSettings settings)
     {
-        var random = new Random(42);
-        var users = UserGenerator.Generate(5, random);
+        var random = new Random(settings.Seed);
+        var users = UserGenerator.Generate(
+            settings.DemoUserCount, random, settings.MinInitialBalance, settings.DemoMaxInitialBalance);
         var balances = users.ToDictionary(user => user.PublicKey, user => user.InitialBalance);
         var pendingPayments = new List<Payment>();
         var chain = new List<Block> { blockchain.CreateGenesis() };
@@ -51,35 +53,12 @@ public static class ConsoleUi
                     break;
 
                 case "5":
-                    {
-                        if (pendingPayments.Count == 0)
-                        {
-                            Console.WriteLine("Laukianciu mokejimu nera.");
-                            break;
-                        }
-
-                        Block? block = blockchain.MineNextBlock(chain, pendingPayments, balances, random);
-
-                        if (block is null)
-                        {
-                            Console.WriteLine("Blokas neiskastas. Nera tinkamu mokejimu arba pasiekta bandymu riba.");
-                            break;
-                        }
-
-                        Console.WriteLine($"Priimtas blokas #{chain.Count - 1}");
-                        Console.WriteLine($"Patvirtinti mokejimai: {block.Transactions.Count}");
-                        Console.WriteLine($"Bloko maisa: {block.Hash}");
-                        Console.WriteLine($"Nonce: {block.Nonce}");
-
-                        if (debug)
-                        {
-                            Console.WriteLine($"Ankstesnio bloko maisa: {block.PreviousHash}");
-                            Console.WriteLine($"Mokejimu saknis:        {block.TransactionRoot}");
-                            Console.WriteLine($"Kasimo bandymai:        {block.Nonce + 1}");
-                        }
-
-                        break;
-                    }
+                    var result = blockchain.MineNextBlock(chain, pendingPayments, balances, random);
+                    if (result.Block is null)
+                        Console.WriteLine(ConsoleUiHelper.GetStopMessage(result.StopReason));
+                    else
+                        ConsoleUiHelper.ShowBlock(chain.Count - 1, result);
+                    break;
 
                 case "0":
                 case null:
@@ -134,15 +113,15 @@ public static class ConsoleUi
 
         var preview = new Dictionary<string, long>(balances);
 
+        pendingPayments.Add(payment);
+        Console.WriteLine($"\nMokejimas #{payment.Sequence} pridetas i laukianciu sarasa.");
+
         if (!TransactionService.TryApply(payment, preview))
         {
-            Console.WriteLine("Mokejimo pritaikyti nepavyko.");
+            Console.WriteLine("Mokejimas kol kas neivykdomas pagal patvirtintus balansus.");
             return;
         }
 
-        pendingPayments.Add(payment);
-
-        Console.WriteLine($"\nMokejimas #{payment.Sequence} pridetas i laukianciu sarasa.");
         Console.WriteLine("Galimi balansai po sio mokejimo:");
         Console.WriteLine($"{sender.Name}: {balances[sender.PublicKey]} -> {preview[sender.PublicKey]}");
         Console.WriteLine($"{receiver.Name}: {balances[receiver.PublicKey]} -> {preview[receiver.PublicKey]}");

@@ -1,8 +1,10 @@
-﻿using BlockchainSimulation.Common;
+using BlockchainSimulation.Common;
+using BlockchainSimulation.Models.Settings;
 using BlockchainSimulation.Services;
 using BlockchainSimulation.UI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace BlockchainSimulation;
@@ -16,8 +18,10 @@ public class Program
             ContentRootPath = AppContext.BaseDirectory
         });
 
+        builder.Logging.ClearProviders();
         builder.Services.AddSettings();
         builder.Services.AddSingleton<BlockchainService>();
+        builder.Services.AddSingleton<SimulationService>();
 
         using var host = builder.Build();
 
@@ -33,8 +37,17 @@ public class Program
             return 1;
         }
 
-        var blockchain = host.Services.GetRequiredService<BlockchainService>();
-        ConsoleUi.Run(blockchain);
+        if (args.Contains("--simulate", StringComparer.Ordinal))
+        {
+            host.Services.GetRequiredService<SimulationService>().Run();
+        }
+        else
+        {
+            var blockchain = host.Services.GetRequiredService<BlockchainService>();
+            var settings = host.Services.GetRequiredService<IOptions<SimulationSettings>>().Value;
+            ConsoleUi.Run(blockchain, settings);
+        }
+
         return 0;
     }
 }

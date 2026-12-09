@@ -5,6 +5,31 @@ namespace BlockchainSimulation.Helpers;
 
 public static class ConsoleUiHelper
 {
+    public static void ShowBlock(int height, MiningResult result)
+    {
+        Block block = result.Block ?? throw new ArgumentException("Expected a mined block.", nameof(result));
+        Console.WriteLine($"Priimtas blokas #{height}");
+        Console.WriteLine($"Patvirtinti mokejimai: {block.Transactions.Count}");
+        Console.WriteLine($"prev_hash: {block.PreviousHash}");
+        Console.WriteLine($"tx_root: {block.TransactionRoot}");
+        Console.WriteLine($"hash: {block.Hash}");
+        Console.WriteLine($"difficulty: {block.Difficulty}");
+        Console.WriteLine($"nonce: {block.Nonce}");
+        Console.WriteLine($"Kasimo bandymai: {result.Attempts}");
+        Console.WriteLine(FormattableString.Invariant($"Kasimo laikas: {result.MiningTime.TotalMilliseconds:F3} ms"));
+    }
+
+    public static string GetStopMessage(string? reason)
+    {
+        return reason switch
+        {
+            MiningResult.EmptyPool => "Laukianciu mokejimu nera.",
+            MiningResult.NoExecutablePayments => "Nera ivykdomu mokejimu.",
+            MiningResult.AttemptLimitReached => "Pasiekta kasimo bandymu riba.",
+            _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "Unknown mining stop reason.")
+        };
+    }
+
     public static void ShowUsers(
         IReadOnlyList<User> users,
         IReadOnlyDictionary<string, long> balances)

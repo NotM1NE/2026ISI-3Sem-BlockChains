@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using BlockchainSimulation.Helpers;
@@ -34,12 +35,15 @@ public class BlockchainService
         return genesis;
     }
 
-    public Block? MineNextBlock(
+    public MiningResult MineNextBlock(
         List<Block> chain,
         List<Payment> pendingPayments,
         Dictionary<string, long> balances,
         Random random)
     {
+        if (pendingPayments.Count == 0)
+            return new MiningResult { StopReason = MiningResult.EmptyPool };
+
         var temporaryBalances = new Dictionary<string, long>(balances);
         var selected = new List<Payment>();
 
@@ -58,7 +62,7 @@ public class BlockchainService
         }
 
         if (selected.Count == 0)
-            return null;
+            return new MiningResult { StopReason = MiningResult.NoExecutablePayments };
 
         var block = new Block
         {
@@ -70,6 +74,7 @@ public class BlockchainService
         };
 
         string prefix = new string('0', _settings.Difficulty);
+        var miningTimer = Stopwatch.StartNew();
 
         for (int nonce = 0; nonce < _settings.MaxMiningAttempts; nonce++)
         {
@@ -79,6 +84,7 @@ public class BlockchainService
             if (!block.Hash.StartsWith(prefix, StringComparison.Ordinal))
                 continue;
 
+            miningTimer.Stop();
             var confirmedBalances = ValidateBlock(block, chain, balances, prefix);
             var includedIds = block.Transactions.Select(payment => payment.Id).ToHashSet();
 
@@ -88,10 +94,21 @@ public class BlockchainService
             chain.Add(block);
             pendingPayments.RemoveAll(payment => includedIds.Contains(payment.Id));
 
-            return block;
+            return new MiningResult
+            {
+                Block = block,
+                Attempts = nonce + 1,
+                MiningTime = miningTimer.Elapsed
+            };
         }
 
-        return null;
+        miningTimer.Stop();
+        return new MiningResult
+        {
+            Attempts = _settings.MaxMiningAttempts,
+            MiningTime = miningTimer.Elapsed,
+            StopReason = MiningResult.AttemptLimitReached
+        };
     }
 
     private Dictionary<string, long> ValidateBlock(
@@ -115,14 +132,18 @@ public class BlockchainService
         }
 
         var confirmedBalances = new Dictionary<string, long>(balances);
-        var usedIds = chain
-            .SelectMany(previousBlock => previousBlock.Transactions)
-            .Select(payment => payment.Id)
-            .ToHashSet();
+        var usedIds = new HashSet<string>();
+        var usedSequences = new HashSet<int>();
+        foreach (Payment payment in chain.SelectMany(previousBlock => previousBlock.Transactions))
+        {
+            usedIds.Add(payment.Id);
+            usedSequences.Add(payment.Sequence);
+        }
 
         foreach (Payment payment in block.Transactions)
         {
-            if (!usedIds.Add(payment.Id) || !TryApplyPayment(payment, confirmedBalances))
+            if (!usedIds.Add(payment.Id) || !usedSequences.Add(payment.Sequence) ||
+                !TryApplyPayment(payment, confirmedBalances))
                 throw new InvalidOperationException("Invalid payment in block.");
         }
 
@@ -131,10 +152,8 @@ public class BlockchainService
 
     private static bool TryApplyPayment(Payment payment, Dictionary<string, long> balances)
     {
-        string input = TransactionService.GetHashInput(payment);
-        string expectedId = Hashing.Compute(Encoding.UTF8.GetBytes(input));
-
-        return payment.Id == expectedId &&
+        return payment.Sequence > 0 &&
+            payment.Id == TransactionService.CalculateId(payment) &&
             TransactionService.TryApply(payment, balances);
     }
 

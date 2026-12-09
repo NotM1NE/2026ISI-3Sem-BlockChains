@@ -13,23 +13,46 @@ public static class TransactionService
         long amount,
         int sequence)
     {
-        string input = string.Join('|',
-            sender,
-            receiver,
-            amount.ToString(CultureInfo.InvariantCulture),
-            sequence.ToString(CultureInfo.InvariantCulture));
-
-        byte[] bytes = Encoding.UTF8.GetBytes(input);
-
-        return new Payment
+        var payment = new Payment
         {
-            Id = Hashing.Compute(bytes),
             Sender = sender,
             Receiver = receiver,
             Amount = amount,
             Sequence = sequence
         };
+        payment.Id = CalculateId(payment);
+        return payment;
     }
+
+    public static List<Payment> Generate(
+        IReadOnlyList<User> users,
+        int count,
+        int maxAmount,
+        Random random)
+    {
+        var payments = new List<Payment>(count);
+        for (int index = 0; index < count; index++)
+        {
+            int sender = random.Next(users.Count);
+            int receiver = random.Next(users.Count - 1);
+            if (receiver >= sender)
+                receiver++;
+
+            payments.Add(Create(
+                users[sender].PublicKey,
+                users[receiver].PublicKey,
+                random.Next(maxAmount) + 1,
+                index + 1));
+        }
+
+        return payments;
+    }
+
+    public static string CalculateId(Payment payment)
+    {
+        return Hashing.Compute(Encoding.UTF8.GetBytes(GetHashInput(payment)));
+    }
+
     public static bool TryApply(Payment payment, Dictionary<string, long> balances)
     {
         if (payment.Amount <= 0 || payment.Sender == payment.Receiver)
