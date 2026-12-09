@@ -1,4 +1,4 @@
-using System.Text;
+using BlockchainSimulation.Helpers;
 using BlockchainSimulation.Models;
 using BlockchainSimulation.Services;
 
@@ -6,11 +6,15 @@ namespace BlockchainSimulation.UI;
 
 public static class ConsoleUi
 {
-    public static void Run()
+    public static void Run(BlockchainService blockchain)
     {
-        var users = UserGenerator.Generate(5, new Random(42));
+        var random = new Random(42);
+        var users = UserGenerator.Generate(5, random);
         var balances = users.ToDictionary(user => user.PublicKey, user => user.InitialBalance);
+        var pendingPayments = new List<Payment>();
+        var chain = new List<Block> { blockchain.CreateGenesis() };
 
+        int nextSequence = 1;
         bool debug = false;
 
         while (true)
@@ -18,33 +22,64 @@ public static class ConsoleUi
             Console.WriteLine();
             Console.WriteLine("=== Bloku grandines simuliacija ===");
             Console.WriteLine("1. Rodyti patvirtintus balansus");
-            Console.WriteLine("2. Isbandyti mokejima");
+            Console.WriteLine("2. Prideti mokejima");
             Console.WriteLine($"3. DEBUG rezimas ({(debug ? "ijungtas" : "isjungtas")})");
+            Console.WriteLine($"4. Rodyti laukiancius mokejimus ({pendingPayments.Count})");
+            Console.WriteLine("5. Iskasti bloka ir patvirtinti mokejimus");
             Console.WriteLine("0. Iseiti");
             Console.Write("Pasirinkimas: ");
 
             switch (Console.ReadLine()?.Trim())
             {
                 case "1":
-                    Console.WriteLine($"\n{"Nr.",-5} {"Vardas",-12} {"ID",-10} {"Balansas",10}");
-
-                    for (int i = 0; i < users.Count; i++)
-                    {
-                        var user = users[i];
-                        Console.WriteLine(
-                            $"{i + 1,-5} {user.Name,-12} {user.PublicKey,-10} {balances[user.PublicKey],10}");
-                    }
-
+                    ConsoleUiHelper.ShowUsers(users, balances);
                     break;
 
                 case "2":
-                    PreviewPayment(users, balances, debug);
+                    AddPayment(users, balances, pendingPayments, debug, nextSequence);
+                    nextSequence++;
+
                     break;
 
                 case "3":
                     debug = !debug;
                     Console.WriteLine(debug ? "DEBUG ijungtas." : "DEBUG isjungtas.");
                     break;
+
+                case "4":
+                    ConsoleUiHelper.ShowPendingPayments(pendingPayments);
+                    break;
+
+                case "5":
+                    {
+                        if (pendingPayments.Count == 0)
+                        {
+                            Console.WriteLine("Laukianciu mokejimu nera.");
+                            break;
+                        }
+
+                        Block? block = blockchain.MineNextBlock(chain, pendingPayments, balances, random);
+
+                        if (block is null)
+                        {
+                            Console.WriteLine("Blokas neiskastas. Nera tinkamu mokejimu arba pasiekta bandymu riba.");
+                            break;
+                        }
+
+                        Console.WriteLine($"Priimtas blokas #{chain.Count - 1}");
+                        Console.WriteLine($"Patvirtinti mokejimai: {block.Transactions.Count}");
+                        Console.WriteLine($"Bloko maisa: {block.Hash}");
+                        Console.WriteLine($"Nonce: {block.Nonce}");
+
+                        if (debug)
+                        {
+                            Console.WriteLine($"Ankstesnio bloko maisa: {block.PreviousHash}");
+                            Console.WriteLine($"Mokejimu saknis:        {block.TransactionRoot}");
+                            Console.WriteLine($"Kasimo bandymai:        {block.Nonce + 1}");
+                        }
+
+                        break;
+                    }
 
                 case "0":
                 case null:
@@ -57,24 +92,20 @@ public static class ConsoleUi
         }
     }
 
-    private static void PreviewPayment(
+    private static void AddPayment(
         IReadOnlyList<User> users,
         Dictionary<string, long> balances,
-        bool debug)
+        List<Payment> pendingPayments,
+        bool debug,
+        int sequence)
     {
-        Console.WriteLine("\nPasirink mokejimo dalyvius:");
+        ConsoleUiHelper.ShowUsers(users, balances);
 
-        for (int i = 0; i < users.Count; i++)
-        {
-            User user = users[i];
-            Console.WriteLine($"{i + 1}. {user.Name} ({user.PublicKey})");
-        }
-
-        User? sender = SelectUser(users, "Siuntejo numeris: ");
+        User? sender = ConsoleUiHelper.SelectUser(users, "Siuntejo numeris: ");
         if (sender is null)
             return;
 
-        User? receiver = SelectUser(users, "Gavejo numeris: ");
+        User? receiver = ConsoleUiHelper.SelectUser(users, "Gavejo numeris: ");
         if (receiver is null)
             return;
 
@@ -92,8 +123,8 @@ public static class ConsoleUi
             return;
         }
 
-        var payment = TransactionService.Create(sender.PublicKey, receiver.PublicKey, amount, 1);
-        var preview = new Dictionary<string, long>(balances);
+        var payment = TransactionService.Create(
+            sender.PublicKey, receiver.PublicKey, amount, sequence);
 
         if (debug)
         {
@@ -101,29 +132,19 @@ public static class ConsoleUi
             Console.WriteLine($"Mokejimo ID:    {payment.Id}");
         }
 
+        var preview = new Dictionary<string, long>(balances);
+
         if (!TransactionService.TryApply(payment, preview))
         {
-            Console.WriteLine("Mokejimas negalimas. Nepakanka siuntejo lesu.");
+            Console.WriteLine("Mokejimo pritaikyti nepavyko.");
             return;
         }
 
-        Console.WriteLine("\nMokejimo perziura");
+        pendingPayments.Add(payment);
+
+        Console.WriteLine($"\nMokejimas #{payment.Sequence} pridetas i laukianciu sarasa.");
+        Console.WriteLine("Galimi balansai po sio mokejimo:");
         Console.WriteLine($"{sender.Name}: {balances[sender.PublicKey]} -> {preview[sender.PublicKey]}");
         Console.WriteLine($"{receiver.Name}: {balances[receiver.PublicKey]} -> {preview[receiver.PublicKey]}");
-        Console.WriteLine("Patvirtinti balansai liko tokie patys.");
-    }
-
-    private static User? SelectUser(IReadOnlyList<User> users, string prompt)
-    {
-        Console.Write(prompt);
-
-        if (int.TryParse(Console.ReadLine(), out int number) &&
-            number >= 1 && number <= users.Count)
-        {
-            return users[number - 1];
-        }
-
-        Console.WriteLine("Neteisingas vartotojo numeris.");
-        return null;
     }
 }

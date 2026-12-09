@@ -1,6 +1,7 @@
 ﻿using BlockchainSimulation.Common;
 using BlockchainSimulation.Services;
 using BlockchainSimulation.UI;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -16,6 +17,7 @@ public class Program
         });
 
         builder.Services.AddSettings();
+        builder.Services.AddSingleton<BlockchainService>();
 
         using var host = builder.Build();
 
@@ -31,7 +33,8 @@ public class Program
             return 1;
         }
 
-        ConsoleUi.Run();
+        var blockchain = host.Services.GetRequiredService<BlockchainService>();
+        ConsoleUi.Run(blockchain);
         return 0;
     }
 }
