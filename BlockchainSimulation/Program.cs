@@ -1,5 +1,6 @@
 ﻿using BlockchainSimulation.Common;
 using BlockchainSimulation.Services;
+using BlockchainSimulation.UI;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -30,9 +31,7 @@ public class Program
             return 1;
         }
 
-        var transaction = TransactionService.Create("00000001", "00000002", 70, 1);
-        Console.WriteLine($"Transaction ID: {transaction.Id}");
-
+        ConsoleUi.Run();
         return 0;
     }
 }
