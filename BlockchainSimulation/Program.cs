@@ -1,4 +1,5 @@
 using BlockchainSimulation.Common;
+using BlockchainSimulation.Helpers;
 using BlockchainSimulation.Models.Settings;
 using BlockchainSimulation.Services;
 using BlockchainSimulation.UI;
@@ -13,6 +14,9 @@ public class Program
 {
     static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "--bitcoin-merkle")
+            return BitcoinMerkleDemo.Run(args);
+
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
             ContentRootPath = AppContext.BaseDirectory
