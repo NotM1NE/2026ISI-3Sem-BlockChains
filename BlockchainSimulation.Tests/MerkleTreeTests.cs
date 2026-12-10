@@ -50,6 +50,15 @@ public class MerkleTreeTests
         Assert.Throws<ArgumentException>(() => MerkleTree.CalculateRoot([]));
     }
 
+    [Theory]
+    [InlineData("AB")]
+    [InlineData("G")]
+    [InlineData("000000000000000000000000000000000000000000000000000000000000000G")]
+    public void RejectsWrongLengthOrNonHexLeaf(string id)
+    {
+        Assert.Throws<FormatException>(() => MerkleTree.CalculateRoot([new Payment { Id = id }]));
+    }
+
     private static string Parent(string left, string right)
     {
         return Hashing.Compute(Convert.FromHexString(left + right));

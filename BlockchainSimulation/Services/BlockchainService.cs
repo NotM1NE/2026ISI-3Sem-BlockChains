@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
-using System.Text;
 using BlockchainSimulation.Helpers;
 using BlockchainSimulation.Models;
 using BlockchainSimulation.Models.Settings;
@@ -177,11 +175,12 @@ public class BlockchainService
     private static bool TryMineCandidate(MiningCandidate candidate, int attemptBudget, string prefix)
     {
         var block = candidate.Block;
+        var header = new MiningHeader(block);
         for (int attempt = 0; attempt < attemptBudget; attempt++)
         {
             // Each candidate searches its own nonce sequence across all rounds.
             block.Nonce = candidate.Number - 1 + (long)CandidateCount * candidate.Attempts;
-            block.Hash = CalculateBlockHash(block);
+            block.Hash = header.CalculateMiningHash(block.Nonce);
             candidate.Attempts++;
 
             if (block.Hash.StartsWith(prefix, StringComparison.Ordinal))
@@ -248,14 +247,6 @@ public class BlockchainService
 
     internal static string CalculateBlockHash(Block block)
     {
-        string header = string.Join('|',
-            block.PreviousHash,
-            block.Timestamp.ToString(CultureInfo.InvariantCulture),
-            block.Version.ToString(CultureInfo.InvariantCulture),
-            block.TransactionRoot,
-            block.Nonce.ToString(CultureInfo.InvariantCulture),
-            block.Difficulty.ToString(CultureInfo.InvariantCulture));
-
-        return Hashing.Compute(Encoding.UTF8.GetBytes(header));
+        return MiningHeader.CalculateHash(block);
     }
 }

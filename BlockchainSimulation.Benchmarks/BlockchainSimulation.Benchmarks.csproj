@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Use the existing friend-assembly name so the tagged baseline can be measured as-is. -->
+    <AssemblyName>BlockchainSimulation.Tests</AssemblyName>
+    <SimulationProject Condition="'$(SimulationProject)' == ''">../BlockchainSimulation/BlockchainSimulation.csproj</SimulationProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(SimulationProject)" />
+  </ItemGroup>
+
+</Project>

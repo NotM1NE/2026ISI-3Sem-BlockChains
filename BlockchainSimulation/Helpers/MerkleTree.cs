@@ -1,3 +1,4 @@
+using System.Buffers;
 using BlockchainSimulation.Models;
 
 namespace BlockchainSimulation.Helpers;
@@ -9,23 +10,44 @@ internal static class MerkleTree
         if (payments.Count == 0)
             throw new ArgumentException("Merkle tree requires at least one payment.", nameof(payments));
 
-        var level = payments.Select(payment => Convert.FromHexString(payment.Id)).ToList();
-        while (level.Count > 1)
+        int count = payments.Count;
+        var level = new byte[checked(count * Hashing.DigestBytes)];
+        for (int index = 0; index < count; index++)
         {
-            var parents = new List<byte[]>((level.Count + 1) / 2);
-            for (int index = 0; index < level.Count; index += 2)
+            string id = payments[index].Id;
+            Span<byte> leaf = Node(level, index);
+            if (id.Length != leaf.Length * 2 ||
+                Convert.FromHexString(id, leaf, out _, out _) != OperationStatus.Done)
             {
-                byte[] left = level[index];
-                byte[] right = index + 1 < level.Count ? level[index + 1] : left;
-                byte[] children = new byte[left.Length + right.Length];
-                left.CopyTo(children, 0);
-                right.CopyTo(children, left.Length);
-                parents.Add(Convert.FromHexString(Hashing.Compute(children)));
+                throw new FormatException("Merkle leaves must be 32-byte hexadecimal payment IDs.");
             }
-
-            level = parents;
         }
 
-        return Convert.ToHexString(level[0]);
+        if (count == 1)
+            return Convert.ToHexString(level);
+
+        var children = new byte[2 * Hashing.DigestBytes];
+        while (count > 1)
+        {
+            int parent = 0;
+            for (int index = 0; index < count; index += 2)
+            {
+                int right = Math.Min(index + 1, count - 1);
+                Node(level, index).CopyTo(children);
+                Node(level, right).CopyTo(children.AsSpan(Hashing.DigestBytes));
+                // Both children have been copied, so their parent can reuse space in the level.
+                Hashing.ComputeBytes(children, Node(level, parent));
+                parent++;
+            }
+
+            count = parent;
+        }
+
+        return Convert.ToHexString(Node(level, 0));
+    }
+
+    private static Span<byte> Node(byte[] level, int index)
+    {
+        return level.AsSpan(index * Hashing.DigestBytes, Hashing.DigestBytes);
     }
 }
