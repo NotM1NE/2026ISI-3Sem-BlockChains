@@ -11,3 +11,6 @@ wallets/
 .env
 .env.*
 !.env.example
+
+/local-evidence/
+/work/
