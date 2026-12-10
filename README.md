@@ -1,46 +1,92 @@
-## 2 darbas – blokų grandinės simuliacija v0.1
+## 2 darbas – blokų grandinės simuliacija v0.2
 
 `BlockchainSimulation` naudoja .NET 9. Iš repozitorijos šaknies:
 
 ```powershell
 dotnet build Blockchain.slnx -c Release
-cd BlockchainSimulation
-dotnet run
-dotnet run -- --simulate
+dotnet test Blockchain.slnx -c Release --no-build
+dotnet run --project BlockchainSimulation -c Release --no-build
+dotnet run --project BlockchainSimulation -c Release --no-build -- --simulate
+```
+Rankiniame meniu `2` įtraukia mokėjimą į fondą, `3` įjungia DEBUG, `4` rodo fondą, o `5` paleidžia kasimą. Automatiniu režimu numatytasis `Seed = 42` ir `.NET Random` naudojami 1 000 sąskaitų, 10 000 mokėjimų bei kandidatų atrankai. Pradiniai balansai yra nuo 100 iki 1 000 000, mokėjimo suma nuo 1 iki 10 000. PoW rezultatai priklauso ir nuo antraštės Unix laiko, todėl tarp paleidimų gali skirtis laimėtojai, nonce, trukmė ir likusių mokėjimų skaičius.
+
+Darbiniame kataloge `results/simulation/` perrašomi keturi JSON failai: `initial-accounts.json`, `generated-payments.json`, `rejected-payments.json` ir `remaining-payments.json`. Paskutiniuose dviejuose failuose prie mokėjimo nurodoma priežastis. Laikinai neįvykdomi mokėjimai lieka fonde ir atrenkami vėliau, jei pasikeičia balansai.
+
+## Maiša ir bloko priėmimas
+
+Toje pačioje repozitorijoje naudojama 1 darbo v0.2 maiša [`InputDistributorService.Compute`](Blockchain/Services/InputDistributorService.cs). Mokėjimo ID įvestis yra `sender|receiver|amount|sequence`, bloko maišos įvestis yra `prev_hash|timestamp|version|tx_root|nonce|difficulty`. Abu tekstai koduojami UTF-8, sveikieji skaičiai užrašomi dešimtainiu formatu nepriklausomai nuo lokalės.
+
+Bloko formato versija yra 2. Merkle lapai yra mokėjimų ID ta pačia tvarka kaip bloke. Kiekvieną HEX ID dekoduojame į baitus. Tėvo maišai jungiame kairiojo, paskui dešiniojo vaiko baitus. Neporinį mazgą tame lygyje dubliuojame. Vieno mokėjimo šaknis yra jo ID. Fiksuoto genesis laiko žyma ir nonce yra 0, ankstesnė maiša sudaryta iš 64 nulių, o šaknis yra tuščios baitų sekos maiša. Genesis yra PoW išimtis.
+
+Prieš priimant laimėtoją perskaičiuojamos mokėjimų ID, Merkle šaknis ir antraštės maiša. Patikrinama ankstesnė maiša, versija, nonce, sudėtingumas, PoW ir mokėjimų skaičius. Pakartotiniai ID ir eilės numeriai tikrinami bloke ir visoje patvirtintoje grandinėje. Mokėjimai paeiliui pritaikomi vienai patvirtintų balansų kopijai, tikrinant lėšas ir gavėjo balanso perpildymą. Po sėkmingos patikros blokas pridedamas prie grandinės, patvirtinami nauji balansai ir iš fondo pašalinami tik priimto bloko mokėjimai.
+
+## Penki kandidatai
+
+- Vienam aukščiui sudaromi penki kandidatai iš to paties fondo, nuo to paties `prev_hash` ir tos pačios laiko žymos. Kiekvienam atskirai sumaišoma mokėjimų eilė ir naudojama atskira balansų kopija. Kandidatas turi iki `MaxTransactionPerBlock = 100` mokėjimų. Skirtingi kandidatai gali įtraukti tuos pačius mokėjimus.
+- Kiekvienas ratas vykdomas nuosekliai nuo kandidato Nr. 1 iki Nr. 5. Pirmame rate kiekvienam skiriama iki `InitialCandidateAttempts = 256` bandymų. Jei sprendimo nėra, kito rato biudžetas dvigubinamas pagal `CandidateBudgetMultiplier = 2`. Kandidato Nr. `k` nonce yra `k - 1 + 5 × ankstesni to kandidato bandymai`, todėl ratai tęsiasi nuo dar nebandytų reikšmių, net jei sutampa kelių kandidatų antraštės.
+- Laimi pirmas šia tvarka rastas PoW. Sudėtingumas `Difficulty = 3` išlaikomas visuose ratuose. `MaxMiningAttempts = 1000000` yra bendra visų kandidatų bandymų riba **vienam aukščiui**. Ją pasiekus be sprendimo sustojama. Konsolėje kiekvienam kandidatui rodomi jo bandymai ir paieškos trukmė.
+- Penki kandidatai imituoja konkurenciją viename procese, kuriame viena programa valdo atranką, fondą, kasimą ir priėmimą. P2P konsensusui reikėtų nepriklausomų mazgų, blokų apsikeitimo ir taisyklių, pagal kurias mazgai pasirenka grandinę gavę konkuruojančius blokus.
+
+## Testai
+
+Po kompiliavimo iš repozitorijos šaknies paleisk xUnit testus. Išsami išvestis parodys kiekvieno atvejo pavadinimą, o pabaigoje bus bendra suvestinė.
+
+```powershell
+dotnet test Blockchain.slnx -c Release --no-build --logger "console;verbosity=detailed"
 ```
 
-`dotnet run` atidaro rankinį meniu. Pasirinkus **3**, DEBUG rodo tikslią mokėjimo maišos įvestį ir ID. Automatinio režimo parametrus nustato `appsettings.json` sekcija `Simulation`. Numatytasis seed yra **42**. Generuojama 1 000 sąskaitų ir 10 000 mokėjimų, bloko talpa – 100 mokėjimų, sudėtingumas – 3, o `MaxMiningAttempts` riboja vieno bloko nonce paiešką. Jei paieška išnaudoja limitą, simuliacija sustoja.
+Kiekvienas testas paruošia mažą situaciją, paleidžia tikrinamą programos dalį ir palygina gautą rezultatą su laukiamu. Pavyzdžiui, `Assert.Equal` palygina dvi reikšmes, o `Assert.Throws` patikrina, ar programa atmetė netinkamus duomenis mesdama laukiamą klaidą. Vienas testas su keliais `[InlineData]` įrašais terminale rodomas kaip keli atskiri atvejai.
 
-Mokėjimų ID, `tx_root` ir bloko antraštės maiša skaičiuojami ta pačia **1 darbo v0.2** funkcija `InputDistributorService.Compute`. `tx_root` yra eilės tvarka sujungtų mokėjimų ID maiša. Seed nustato generatorių ir mokėjimų atrankos atsitiktinumą. Bloko antraštėje naudojamas esamas Unix laikas, todėl bloko maiša, nonce ir kasimo laikas gali kisti tarp paleidimų.
+| Atvejis | Ką patikrina testas |
+| --- | --- |
+| [Merkle medis](BlockchainSimulation.Tests/MerkleTreeTests.cs) | Šaknis sutampa su tikėtina naudojant 1, 2, 3 ir 5 mokėjimus. Pakeitus mokėjimo turinį ar sukeitus du lapus, šaknis pasikeičia. Tuščiam medžiui tikimasi klaidos, nes tuščias pradinis blokas tvarkomas atskirai. |
+| [Pradinis ir nepilnas paskutinis blokas](BlockchainSimulation.Tests/BlockchainServiceTests.cs) | Du kartus sukurtas tuščias `genesis` turi tą pačią maišą. Kai fonde yra trys mokėjimai, o bloke telpa du, iškasami blokai su dviem ir vienu mokėjimu. Kiekvienas patvirtinamas vieną kartą, lėšų suma nekinta. |
+| [Mokėjimų ir bloko atmetimas](BlockchainSimulation.Tests/BlockchainServiceTests.cs) | Atmetami, pavyzdžiui, nežinomas gavėjas, neteisingas ID, neigiama ar nulinė suma, dublikatas, jau patvirtinto mokėjimo pakartojimas, neteisinga antraštė ar netinkamas PoW. Po atmetimo grandinė, balansai ir fondas turi sutapti su būsena prieš bandymą. |
+| [Kandidatų kasimas](BlockchainSimulation.Tests/BlockchainServiceTests.cs) | Visi penki kandidatai remiasi tuo pačiu ankstesniu bloku. Atranka ir kasimas nekeičia patvirtintos būsenos, ją pakeičia tik laimėjusio bloko priėmimas. Pasibaigus ratui be sprendimo, `nonce` seka tęsiama ir laikomasi bendros bandymų ribos. |
 
-Automatinis režimas darbiniame kataloge perrašo `results/simulation/` failus `initial-accounts.json`, `generated-payments.json` ir `remaining-payments.json`. Paskutiniame faile saugomi fonde likę mokėjimai ir jų priežastys. Jei siuntėjui trūksta lėšų, mokėjimas lieka fonde ir gali būti įtrauktas papildžius balansą.
+### Du pavyzdžiai atsiskaitymui
 
-### Tikras paleidimas su numatytaisiais parametrais
+1. **`CalculatesRootFromOrderedDecodedIds` su trimis mokėjimais.** Turime ID A, B ir C. Dekoduoti A ir B baitai sujungiami ir maišomi. C neturi poros, todėl jungiami C ir C baitai. Iš dviejų gautų maišų apskaičiuojama laukta šaknis. Testas ją palygina su tuo, ką grąžina `CalculateRoot`.
+2. **`RejectsCombinedOverspendAndDoesNotConfirmFirstPayment`.** Siuntėjas turi 100, o bloke yra du jo mokėjimai po 70 ir 60. Patikros kopijoje po pirmo lieka 30, todėl antro įvykdyti nepavyksta. Testas tikrina, kad visas blokas atmestas, pradinis balansas liko 100, o fondas ir grandinė nepasikeitė.
 
-2026-12-09, Release, .NET 9.0.20. Pirmas iškastas blokas:
+2026-12-10 pakartotinai paleidus testus iš `ff60321` darbo kopijos, praėjo **30 iš 30**.
+
+## Patikrintas paleidimas
+
+2026-12-10, Release, .NET SDK 10.0.401 ir .NET 9.0.20. Build praėjo su 0 įspėjimų ir 0 klaidų. Rankiniu režimu patvirtintas 14 vienetų mokėjimas, siuntėjo balansas sumažėjo nuo 114 iki 100, o gavėjo padidėjo nuo 152 iki 166.
+
+Pirmo automatinio paleidimo bloko išvestis:
 
 ```text
 Priimtas blokas #1
 Patvirtinti mokejimai: 100
-prev_hash: D4BF5E861FF8459688B5A219612B7D4DB5C3E64759C548E508C6CAE78A454EE3
-tx_root: CA6DA8147286AF282CFFA0BE6F50986A4D98177E042AEF0804A3AC5D25FC4402
-hash: 000AB54735CC637A22DB0264DFE4143D7711F3852FED2472B65C141813F3CCFA
+prev_hash: B5E6037C77615F6668C3B1CD664825ECA9C61799ED7D335FE26C0209744ACE1B
+tx_root: 3763377842B0A44375D7FBDBB2DB1D270DC0099814411709FEAB9EC28EDB05B6
+hash: 0003FBFC015C5C8ED7908F84B59829C618FC60276750BE93A9DE2B2FC013FAD2
 difficulty: 3
-nonce: 1507
-Kasimo bandymai: 1508
-Kasimo laikas: 8.162 ms
+nonce: 1695
+Kasimo bandymai: 1364
+Kasimo laikas: 6.443 ms
+Laimejes kandidatas: 1
+Kandidatas #1: 100 mokejimu, 340 bandymu, 1.891 ms
+Kandidatas #2: 100 mokejimu, 256 bandymu, 1.135 ms
+Kandidatas #3: 100 mokejimu, 256 bandymu, 1.142 ms
+Kandidatas #4: 100 mokejimu, 256 bandymu, 1.137 ms
+Kandidatas #5: 100 mokejimu, 256 bandymu, 1.137 ms
 ```
 
-```text
-Sugeneruoti mokejimai: 10000
-Itraukti mokejimai: 9967
-Atmesti mokejimai: 0
-Like mokejimai: 33
-Iskasti blokai: 100
-Pradine lesu suma: 490215732
-Galutine lesu suma: 490215732
-Bendra trukme: 0.943 s
-Sustojimo priezastis: Nera ivykdomu mokejimu.
-```
+| Rodiklis | Rezultatas |
+| --- | ---: |
+| Sugeneruotos sąskaitos | 1 000 |
+| Sugeneruoti mokėjimai | 10 000 |
+| Įtraukti / atmesti / likę mokėjimai | 9 965 / 0 / 35 |
+| Iškasti blokai | 100 |
+| Mokėjimai paskutiniame bloke | 65 |
+| Pradinė ir galutinė lėšų suma | 490 215 732 |
+| Bendras kasimo bandymų skaičius | 427 742 |
+| Laimėjimai pagal kandidato numerį (1–5) | 31 / 20 / 25 / 14 / 10 |
+| Bendra trukmė | 1,495 s |
 
-Visų galutinių sąskaitų balansai buvo neneigiami. Suskaičiuoti 9 967 įtraukti ir 33 likę mokėjimai. Visų likusių mokėjimų siuntėjams trūko lėšų.
+Balansai liko neneigiami. Simuliacija sustojo, kai neliko įvykdomų mokėjimų. Visų 35 likusių mokėjimų siuntėjams trūko lėšų.
+
+2 darbo v0.1 atskaita yra `task-2-v0.1` (`97f45bd`). Šio leidimo žyma `task-2-v0.2` skirta v0.3 palyginimui.
