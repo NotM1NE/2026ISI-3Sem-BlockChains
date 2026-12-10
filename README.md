@@ -1,23 +1,59 @@
 ## 2 darbas – blokų grandinės simuliacija v0.1
 
-`BlockchainSimulation` naudoja .NET 9. Iš repozitorijos šaknies:
+`BlockchainSimulation` naudoja .NET 9. Programa atrenka įvykdomus mokėjimus, iškasa bloką ir po galutinės patikros atnaujina grandinę, balansus bei mokėjimų fondą.
+
+### Paleidimas
+
+Komandos vykdomos iš repozitorijos šaknies.
 
 ```powershell
 dotnet build Blockchain.slnx -c Release
 cd BlockchainSimulation
-dotnet run
-dotnet run -- --simulate
+dotnet run -c Release
+dotnet run -c Release -- --simulate
 ```
 
-`dotnet run` atidaro rankinį meniu. Pasirinkus **3**, DEBUG rodo tikslią mokėjimo maišos įvestį ir ID. Automatinio režimo parametrus nustato `appsettings.json` sekcija `Simulation`. Numatytasis seed yra **42**. Generuojama 1 000 sąskaitų ir 10 000 mokėjimų, bloko talpa – 100 mokėjimų, sudėtingumas – 3, o `MaxMiningAttempts` riboja vieno bloko nonce paiešką. Jei paieška išnaudoja limitą, simuliacija sustoja.
+Pirma paleidimo komanda atidaro rankinį meniu. Pasirinkus **3**, DEBUG rodo tikslią mokėjimo maišos įvestį ir ID. Pasirinkus **5**, programa bando iškasti bloką iš laukiančių mokėjimų. Antra paleidimo komanda visą simuliaciją vykdo automatiškai.
 
-Mokėjimų ID, `tx_root` ir bloko antraštės maiša skaičiuojami ta pačia **1 darbo v0.2** funkcija `InputDistributorService.Compute`. `tx_root` yra eilės tvarka sujungtų mokėjimų ID maiša. Seed nustato generatorių ir mokėjimų atrankos atsitiktinumą. Bloko antraštėje naudojamas esamas Unix laikas, todėl bloko maiša, nonce ir kasimo laikas gali kisti tarp paleidimų.
+### Kaip veikia simuliacija
 
-Automatinis režimas darbiniame kataloge perrašo `results/simulation/` failus `initial-accounts.json`, `generated-payments.json` ir `remaining-payments.json`. Paskutiniame faile saugomi fonde likę mokėjimai ir jų priežastys. Jei siuntėjui trūksta lėšų, mokėjimas lieka fonde ir gali būti įtrauktas papildžius balansą.
+`appsettings.json` sekcijos `Simulation` numatytieji parametrai yra `Seed = 42`, 1 000 sąskaitų, 10 000 mokėjimų ir iki 100 mokėjimų viename bloke. Kai `Difficulty = 3`, bloko antraštės maiša turi prasidėti `000`. Programa didina `nonce` ir perskaičiuoja maišą. Išnaudojus `MaxMiningAttempts` vienam blokui, simuliacija sustoja.
 
-### Tikras paleidimas su numatytaisiais parametrais
+Mokėjimų ID, `tx_root` ir bloko antraštės maišai naudojama **1 darbo v0.2** funkcija `InputDistributorService.Compute`. `tx_root` yra pagal jų tvarką bloke sujungtų mokėjimų ID maiša. Ankstesnio bloko maiša susieja blokus, o antraštės Unix laikas reiškia, kad tarp paleidimų gali kisti bloko maiša, `nonce` ir kasimo trukmė.
 
-2026-12-09, Release, .NET 9.0.20. Pirmas iškastas blokas:
+Atrenkant mokėjimus naudojama balansų kopija. Mokėjimas, kuriam trūksta lėšų, lieka fonde ir gali būti įtrauktas vėliau. Tik iš naujo patikrinusi bloką programa atnaujina patvirtintus balansus ir pašalina įtrauktus mokėjimus iš fondo.
+
+### Simuliacijos JSON failai
+
+Paleidus iš `BlockchainSimulation` katalogo, failai rašomi į `BlockchainSimulation/results/simulation/`. Kiekvienas v0.1 paleidimas perrašo pirmus tris failus.
+
+| Failas | Turinys |
+| --- | --- |
+| `initial-accounts.json` | Sugeneruotos sąskaitos ir jų balansai prieš pirmą mokėjimą. |
+| `generated-payments.json` | Visi sugeneruoti mokėjimai su siuntėju, gavėju, suma, eilės numeriu ir ID. |
+| `remaining-payments.json` | Fonde likę mokėjimai ir jų atidėjimo priežastys. |
+| `rejected-payments.json` | Papildomas pridėto rinkinio failas su atmestais mokėjimais. Rinkinyje jis tuščias. V0.1 atmetimų skaičių rodo konsolės suvestinėje ir šio failo negeneruoja. |
+
+**Pridėto JSON rinkinio patikra.** Jame yra 1 000 pradinių sąskaitų, 10 000 mokėjimų su unikaliais ID ir 34 fonde likę mokėjimai. Visų 34 priežastis yra lėšų trūkumas. Pradinių balansų suma lygi 490 215 732. Žemiau išsaugota kito paleidimo konsolės suvestinė, kurioje liko 33 mokėjimai.
+
+### Tikras v0.1 paleidimas
+
+2026-12-09 · Release · .NET 9.0.20 · `Seed = 42`
+
+| Rodiklis | Rezultatas |
+| --- | ---: |
+| Sugeneruotos sąskaitos | 1 000 |
+| Sugeneruoti mokėjimai | 10 000 |
+| Į blokų grandinę įtraukti mokėjimai | 9 967 |
+| Atmesti mokėjimai | 0 |
+| Fonde likę mokėjimai | 33 |
+| Iškasti blokai | 100 |
+| Bendra lėšų suma prieš ir po simuliacijos | 490 215 732 |
+| Bendra trukmė | 0,943 s |
+
+Simuliacija sustojo, kai fonde nebeliko tuo metu įvykdomų mokėjimų. Visų 33 likusių mokėjimų siuntėjams trūko lėšų. Galutiniai balansai buvo neneigiami, o mokėjimų apskaita sutapo: `9 967 + 0 + 33 = 10 000`.
+
+#### Pirmas iškastas blokas
 
 ```text
 Priimtas blokas #1
@@ -30,17 +66,3 @@ nonce: 1507
 Kasimo bandymai: 1508
 Kasimo laikas: 8.162 ms
 ```
-
-```text
-Sugeneruoti mokejimai: 10000
-Itraukti mokejimai: 9967
-Atmesti mokejimai: 0
-Like mokejimai: 33
-Iskasti blokai: 100
-Pradine lesu suma: 490215732
-Galutine lesu suma: 490215732
-Bendra trukme: 0.943 s
-Sustojimo priezastis: Nera ivykdomu mokejimu.
-```
-
-Visų galutinių sąskaitų balansai buvo neneigiami. Suskaičiuoti 9 967 įtraukti ir 33 likę mokėjimai. Visų likusių mokėjimų siuntėjams trūko lėšų.
