@@ -1,0 +1,9 @@
+{
+  "observed_at": "2026-12-10T10:39:22.801716+00:00",
+  "chain": "regtest",
+  "blocks": 102,
+  "headers": 102,
+  "initialblockdownload": false,
+  "version": 300200,
+  "connections": 0
+}

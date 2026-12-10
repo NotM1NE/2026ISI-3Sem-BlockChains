@@ -1,0 +1,28 @@
+{
+  "height": 102,
+  "transaction_count": 2,
+  "txids": [
+    "792890e604c5e16421d14458f98bd4efe8fec0262424f240f4f5f0a7b3256bb7",
+    "5fc0535f4e6de1ff88f917ba28a3d4a3e5dc98915952fe27cc7fbd4aba45785d"
+  ],
+  "transaction_output_sats": [
+    5000000282,
+    4999999718
+  ],
+  "all_output_sats": 10000000000,
+  "block_weight": 1449,
+  "header_fields": {
+    "version": 536870912,
+    "previousblockhash": "123cebdd5a70c56072ba98272117620b9c942180efa2761e143a4be6b2ac87da",
+    "merkleroot": "22ece7f2fb479935063c7ab736be016e88e029743f278b69a31a6fcf2b2c73c4",
+    "time": 1796899086,
+    "bits": "207fffff",
+    "nonce": 0
+  },
+  "header_length": 80,
+  "header_hex": "00000020da87acb2e64b3a141e76a2ef8021949c0b6217212798ba7260c5705addeb3c12c4732c2bcf6f1aa3698b273f7429e0886e01be36b77a3c06359947fbf2e7ec220e811a6bffff7f2000000000",
+  "rpc_header_hex": "00000020da87acb2e64b3a141e76a2ef8021949c0b6217212798ba7260c5705addeb3c12c4732c2bcf6f1aa3698b273f7429e0886e01be36b77a3c06359947fbf2e7ec220e811a6bffff7f2000000000",
+  "rpc_hash": "34fb8f5ad53e686d5506e1770700b41708c427860b1291d8f0d8cfd969bef104",
+  "calculated_hash": "34fb8f5ad53e686d5506e1770700b41708c427860b1291d8f0d8cfd969bef104",
+  "changed_nonce_hash": "9e0632cf10615dcf1a149917fd1a7dd7ec53704eb99c30d76c67c7770193108b"
+}

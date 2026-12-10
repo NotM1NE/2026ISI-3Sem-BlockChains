@@ -36,8 +36,6 @@ dotnet run --project BlockchainSimulation -c Release -- --bitcoin-merkle Bitcoin
 
 Mainnet 100 000 txid gauti iš užduoties vektoriaus. Per [viešą Bitcoin RPC](https://bitcoin.publicnode.com/) iškviesti getblockhash ir abu getblockheader variantai. Išsaugotas [RPC atsakymas](BitcoinDataAnalysis/fixtures/block100000-rpc.json) sutapo su [Blockstream Esplora antrašte](https://blockstream.info/block/000000000003ba27aa200b1cecaad478d2b00432346c3f1f3986da1afd33e506) ir abiem Merkle programomis. Regtest šaknis tikrinta per vietinį Bitcoin Core RPC.
 
-**Patikra.** Praėjo 11 Merkle atvejų, įskaitant istorinį ir išsaugotą vietinį regtest vektorių. Skaičiavimą ir patikrą padėjo parengti „OpenAI Codex“.
-
 ## 2 užduoties dalis. Vietinis Bitcoin Core ir vienas mokėjimas
 
 Patikrinta 2026-12-10 „Windows x64“ aplinkoje, naudojant `bitcoind` ir `bitcoin-cli` **30.2.0**, „Python“ **3.14.3**, „GnuPG“ iš „Git for Windows“ ir „PowerShell“. [Oficialaus Windows archyvo](https://bitcoincore.org/bin/bitcoin-core-30.2/) SHA-256 suma sutapo su pasirašytu `SHA256SUMS`. Su [Bitcoin Core Guix statytojų raktais](https://github.com/bitcoin-core/guix.sigs/tree/15aa366609653998c5254acc697cf04c373ed8c5/builder-keys) patikrinti aštuoni galiojantys parašai. Archyvas ir parašų duomenys nurodyti [core-verification.json](BitcoinDataAnalysis/evidence/core-verification.json); atsisiuntimo patikros eiga naudojama iš [Bitcoin Core dokumentacijos](https://bitcoincore.org/en/download/).
@@ -72,4 +70,40 @@ $bin = (Resolve-Path .\work\bitcoin-core\bin).Path
 & "$bin\bitcoind.exe" -regtest -datadir="$((Resolve-Path .\node-data).Path)" -server=1 -listen=0 -connect=0 -dnsseed=0 -rpcbind=127.0.0.1
 ```
 
-Atkurto mazgo būseną gali patikrinti per `bitcoin-cli -regtest -datadir=./node-data getblockchaininfo`. Baigęs stabdyk šį mazgą komanda `bitcoin-cli -regtest -datadir=./node-data stop`. Naujam mokėjimui rinkis kitą duomenų katalogą.
+Kitame terminale gali vykdyti žemiau esančias Python komandas. Jau iškastam mokėjimui naudok `--evidence .\evidence`. Pakartotinai kuriant mokėjimą nuo nulio, rinkis naują `--datadir` ir naują rezultatų katalogą.
+
+## 3 užduoties dalis. Trys Python RPC programos
+
+```powershell
+& $python rpc_example.py --bitcoin-cli "$bin\bitcoin-cli.exe" --datadir .\node-data
+& $python rpc_transaction.py --bitcoin-cli "$bin\bitcoin-cli.exe" --datadir .\node-data --evidence .\local-evidence
+& $python rpc_block.py --bitcoin-cli "$bin\bitcoin-cli.exe" --datadir .\node-data --evidence .\local-evidence
+& $python -m unittest discover -p test_analysis.py -v
+
+# Baigus užklausas sustabdyti tik šios laboratorijos mazgą.
+& "$bin\bitcoin-cli.exe" -regtest -datadir="$((Resolve-Path .\node-data).Path)" stop
+```
+
+- **Mazgas.** `rpc_example.py` parodo tinklą, blokus, antraštes, pirminio atsisiuntimo būseną, Core versiją ir laiką. Patikrintame [RPC atsakyme](BitcoinDataAnalysis/evidence/rpc_example.json) yra 102 blokai, 102 antraštės ir 0 ryšių. Izoliuotam bandomajam tinklui kitų mazgų nereikia.
+- **Mokėjimas.** Įvestis nurodo ankstesnį `txid` ir išvesties numerį, todėl 5 000 000 000 satoshi vertė paimama iš [prieš pervedimą išsaugoto rinkinio](BitcoinDataAnalysis/evidence/prevouts.json). Gavėjo išvestis šiame bandyme yra Nr. 1 ir turi 100 000 000 satoshi. Grąža Nr. 0 turi 4 899 999 718 satoshi. Skirtumas tarp įvesties ir išvesčių sumų yra **282 satoshi**. MIF piniginė nurodė **−282 satoshi**, o tarifas yra **2 sat/vB**. [Išsami transakcijos analizė](BitcoinDataAnalysis/evidence/rpc_transaction.json).
+- **Blokas.** `getblock` su detalumo lygiu 2 grąžino dvi transakcijas. Jų išvesčių suma yra **100 BTC**, įskaitant coinbase ir grąžą. Iš RPC laukų atskirai surinkta **80 baitų antraštė** sutapo su neapdorota RPC antrašte. Dvigubos SHA-256 rezultatas sutapo su bloko hash. Pakeitus `nonce`, hash pasikeitė. [Išsami bloko analizė](BitcoinDataAnalysis/evidence/rpc_block.json).
+
+Papildomai per viešą Blockstream API perskaičiuota 277 316 bloko išvesčių suma. Iš 419 transakcijų gauta 10 322,07722534 BTC. [Istorinio bloko suvestinė](BitcoinDataAnalysis/evidence/block277316-summary.json).
+
+### Legacy ir SegWit
+
+Legacy pavyzdys yra vieša 100 000 bloko transakcija `fff2525b…`. Pavyzdžio [raw hex](BitcoinDataAnalysis/fixtures/legacy.hex) pateikti repozitorijoje. Ji naudojama kaip istorinis legacy palyginimo vektorius. [Blockstream duomenų šaltinis](https://blockstream.info/tx/fff2525b8931402dd09222c50775608f75787bd2b87e56995a7bdd30f79702c4).
+
+| Rodiklis | Regtest SegWit | Istorinė legacy |
+| --- | ---: | ---: |
+| `total_size` | 222 baitai | 259 baitai |
+| `base_size`, serializavus be witness | 113 baitų | 259 baitai |
+| `weight = 3 × base_size + total_size` | 561 | 1 036 |
+| `vsize = ceil(weight / 4)` | 141 | 259 |
+| Įvesties duomenys | Tuščias `scriptSig`, du `txinwitness` elementai | Užpildytas `scriptSig`, tuščias witness |
+
+Abu identifikatoriai perskaičiuoti iš baitų: `txid` iš bazinės serializacijos, o RPC `hash` (wtxid) iš visos serializacijos. Pasirašomas pranešimas sudaromas pagal įvesties ir parašo taisykles. [SegWit BIP 141](https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki).
+
+**Patikra.** Praėjo 11 C++ Merkle atvejų ir 6 Python offline testai. Atskirai patikrinti netaisyklingas HEX, mokėjimų tvarka, pakeistas lapas, nepilni lygiai, antraštės serializacija, witness pašalinimas ir trūkstama ankstesnė išvestis.
+
+**DI indėlis.** „OpenAI Codex“ naudotas scenarijams, kodui, testams ir README parengti. Rezultatai sutikrinti gyvu Bitcoin Core RPC, atskirai perskaičiuotais baitais, Libbitcoin ir .NET rezultatais bei užduoties istoriniu vektoriumi.

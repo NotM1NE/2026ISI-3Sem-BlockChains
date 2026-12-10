@@ -1,0 +1,61 @@
+{
+  "inputs": [
+    {
+      "txid": "aed172d069739943cd8ba09625c43f0e22116b28cc72e8d4b18af559684c3e27",
+      "vout": 0,
+      "sats": 5000000000
+    }
+  ],
+  "outputs": [
+    {
+      "vout": 0,
+      "sats": 4899999718,
+      "script_type": "witness_v0_keyhash",
+      "address": "bcrt1qhrvhhdaf05km4ntg7f09mq99lvljvg4xtpg59d",
+      "role": "change in this single-recipient payment"
+    },
+    {
+      "vout": 1,
+      "sats": 100000000,
+      "script_type": "witness_v0_keyhash",
+      "address": "bcrt1q55xmk2zc8kw5g5gecyk5vwcehux2h3tda5c3vz",
+      "role": "recipient"
+    }
+  ],
+  "input_sats": 5000000000,
+  "output_sats": 4999999718,
+  "fee_sats": 282,
+  "wallet_fee_sats": -282,
+  "fee_rate_sat_per_vb": "2",
+  "segwit": {
+    "txid": "5fc0535f4e6de1ff88f917ba28a3d4a3e5dc98915952fe27cc7fbd4aba45785d",
+    "hash": "7333dbde6f82c9064fffb1639ce57fbbfea712afcd394d688b595fcdb813376f",
+    "size": 222,
+    "weight": 561,
+    "vsize": 141,
+    "base_size": 113,
+    "input_scripts": [
+      {
+        "scriptSig": "",
+        "txinwitness": [
+          "304402204df54224d694eb4fa97bacf69086a481be02727cb7e642294a387a8edd8553ca022056989c767a8770b03e98f78247ec2e36b93a836956b3a076574e7a771d442f4401",
+          "0395e5b5d147c8667cfa9869321fa23e1ca7c87bcf9f31b51ef673886307bb36f8"
+        ]
+      }
+    ]
+  },
+  "legacy": {
+    "txid": "fff2525b8931402dd09222c50775608f75787bd2b87e56995a7bdd30f79702c4",
+    "hash": "fff2525b8931402dd09222c50775608f75787bd2b87e56995a7bdd30f79702c4",
+    "size": 259,
+    "weight": 1036,
+    "vsize": 259,
+    "base_size": 259,
+    "input_scripts": [
+      {
+        "scriptSig": "493046022100c352d3dd993a981beba4a63ad15c209275ca9470abfcd57da93b58e4eb5dce82022100840792bc1f456062819f15d33ee7055cf7b5ee1af1ebcc6028d9cdb1c3af7748014104f46db5e9d61a9dc27b8d64ad23e7383a4e6ca164593c2527c038c0857eb67ee8e825dca65046b82c9331586c82e0fd1f633f25f87c161bc6f8a630121df2b3d3",
+        "txinwitness": []
+      }
+    ]
+  }
+}
