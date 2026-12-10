@@ -48,7 +48,7 @@ public class BlockchainService
         if (candidates.Count == 0)
             return new MiningResult { StopReason = MiningResult.NoExecutablePayments };
 
-        var result = MineCandidates(candidates);
+        var result = MineCandidatesParallel(candidates);
         if (result.Block is Block winner)
             AcceptBlock(winner, chain, pendingPayments, balances);
 
@@ -145,52 +145,89 @@ public class BlockchainService
         return selected;
     }
 
-    internal MiningResult MineCandidates(IReadOnlyList<MiningCandidate> candidates)
+    internal MiningResult MineCandidatesParallel(IReadOnlyList<MiningCandidate> candidates)
     {
-        var result = new MiningResult 
-        { 
-            Candidates = candidates 
-        };
-        
+        var result = new MiningResult { Candidates = candidates };
+        if (candidates.Count == 0)
+        {
+            result.StopReason = MiningResult.NoExecutablePayments;
+            return result;
+        }
+
         string prefix = new('0', _settings.Difficulty);
         int budget = _settings.InitialCandidateAttempts;
+        int previousAttempts = candidates.Sum(candidate => candidate.Attempts);
+        var timer = Stopwatch.StartNew();
 
         while (result.Attempts < _settings.MaxMiningAttempts)
         {
-            foreach (var candidate in candidates)
+            var roundBudgets = new int[candidates.Count];
+            int remaining = _settings.MaxMiningAttempts - result.Attempts;
+
+            // Reserve each worker's budget before starting the round.
+            for (int index = 0; index < candidates.Count; index++)
             {
-                int attemptBudget = Math.Min(budget, _settings.MaxMiningAttempts - result.Attempts);
-                if (attemptBudget == 0)
-                    break;
+                roundBudgets[index] = Math.Min(budget, remaining);
+                remaining -= roundBudgets[index];
+            }
 
-                int previousAttempts = candidate.Attempts;
-                var timer = Stopwatch.StartNew();
-                bool found = TryMineCandidate(candidate, attemptBudget, prefix);
-                timer.Stop();
+            var winnerLock = new object();
+            MiningCandidate? winner = null;
+            using var cancellation = new CancellationTokenSource();
 
-                result.Attempts += candidate.Attempts - previousAttempts;
-                candidate.MiningTime += timer.Elapsed;
-                result.MiningTime += timer.Elapsed;
+            Parallel.For(0, candidates.Count, new ParallelOptions { MaxDegreeOfParallelism = CandidateCount }, index =>
+            {
+                if (roundBudgets[index] == 0 || cancellation.IsCancellationRequested)
+                    return;
 
-                if (found)
+                var candidate = candidates[index];
+                var candidateTimer = Stopwatch.StartNew();
+                bool found = TryMineCandidate(candidate, roundBudgets[index], prefix, cancellation.Token);
+                candidateTimer.Stop();
+                candidate.MiningTime += candidateTimer.Elapsed;
+
+                if (!found)
+                    return;
+
+                lock (winnerLock)
                 {
-                    result.Block = candidate.Block;
-                    result.WinnerNumber = candidate.Number;
-                    return result;
+                    if (winner is null)
+                    {
+                        winner = candidate;
+                        cancellation.Cancel();
+                    }
                 }
+            });
+
+            // Parallel.For has joined all workers. The caller can now validate the winner.
+            result.Attempts = candidates.Sum(candidate => candidate.Attempts) - previousAttempts;
+            if (winner is not null)
+            {
+                result.Block = winner.Block;
+                result.WinnerNumber = winner.Number;
+                break;
             }
 
             budget = (int)Math.Min((long)budget * _settings.CandidateBudgetMultiplier, _settings.MaxMiningAttempts);
         }
 
-        result.StopReason = MiningResult.AttemptLimitReached;
+        timer.Stop();
+        result.MiningTime = timer.Elapsed;
+
+        if (result.Block is null)
+            result.StopReason = MiningResult.AttemptLimitReached;
+
         return result;
     }
 
-    private static bool TryMineCandidate(MiningCandidate candidate, int attemptBudget, string prefix)
+    internal static bool TryMineCandidate(
+        MiningCandidate candidate,
+        int attemptBudget,
+        string prefix,
+        CancellationToken cancellationToken = default)
     {
         var block = candidate.Block;
-        for (int attempt = 0; attempt < attemptBudget; attempt++)
+        for (int attempt = 0; attempt < attemptBudget && !cancellationToken.IsCancellationRequested; attempt++)
         {
             // Each candidate searches its own nonce sequence across all rounds.
             block.Nonce = candidate.Number - 1 + (long)CandidateCount * candidate.Attempts;

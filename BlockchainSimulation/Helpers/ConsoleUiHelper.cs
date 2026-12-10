@@ -15,6 +15,7 @@ public static class ConsoleUiHelper
         Console.WriteLine($"hash: {block.Hash}");
         Console.WriteLine($"difficulty: {block.Difficulty}");
         Console.WriteLine($"nonce: {block.Nonce}");
+        Console.WriteLine("Kasimo rezimas: lygiagretus");
         Console.WriteLine($"Kasimo bandymai: {result.Attempts}");
         Console.WriteLine(FormattableString.Invariant($"Kasimo laikas: {result.MiningTime.TotalMilliseconds:F3} ms"));
         Console.WriteLine($"Sprendima rado kandidatas #{result.WinnerNumber}.");

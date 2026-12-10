@@ -13,6 +13,12 @@ public class Program
 {
     static int Main(string[] args)
     {
+        if (args.Contains("--compare-mining", StringComparer.Ordinal))
+        {
+            MiningComparison.Run();
+            return 0;
+        }
+
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
             ContentRootPath = AppContext.BaseDirectory

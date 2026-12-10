@@ -23,7 +23,7 @@ Prieš priimant laimėtoją perskaičiuojamos mokėjimų ID, Merkle šaknis ir a
 ## Penki kandidatai
 
 - Vienam aukščiui sudaromi penki kandidatai iš to paties fondo, nuo to paties `prev_hash` ir tos pačios laiko žymos. Kiekvienam atskirai sumaišoma mokėjimų eilė ir naudojama atskira balansų kopija. Kandidatas turi iki `MaxTransactionPerBlock = 100` mokėjimų. Skirtingi kandidatai gali įtraukti tuos pačius mokėjimus.
-- Kiekvienas ratas vykdomas nuosekliai nuo kandidato Nr. 1 iki Nr. 5. Pirmame rate kiekvienam skiriama iki `InitialCandidateAttempts = 256` bandymų. Jei sprendimo nėra, kito rato biudžetas dvigubinamas pagal `CandidateBudgetMultiplier = 2`. Kandidato Nr. `k` nonce yra `k - 1 + 5 × ankstesni to kandidato bandymai`, todėl ratai tęsiasi nuo dar nebandytų reikšmių, net jei sutampa kelių kandidatų antraštės.
+- Bazinėje v0.2 versijoje kiekvienas ratas vykdomas nuosekliai nuo kandidato Nr. 1 iki Nr. 5. Šioje šakoje vykdymas lygiagretus. Pirmame rate kiekvienam skiriama iki `InitialCandidateAttempts = 256` bandymų. Jei sprendimo nėra, kito rato biudžetas dvigubinamas pagal `CandidateBudgetMultiplier = 2`. Kandidato Nr. `k` nonce yra `k - 1 + 5 × ankstesni to kandidato bandymai`, todėl ratai tęsiasi nuo dar nebandytų reikšmių, net jei sutampa kelių kandidatų antraštės.
 - Laimi pirmas šia tvarka rastas PoW. Sudėtingumas `Difficulty = 3` išlaikomas visuose ratuose. `MaxMiningAttempts = 1000000` yra bendra visų kandidatų bandymų riba **vienam aukščiui**. Ją pasiekus be sprendimo sustojama. Konsolėje kiekvienam kandidatui rodomi jo bandymai ir paieškos trukmė.
 - Penki kandidatai imituoja konkurenciją viename procese, kuriame viena programa valdo atranką, fondą, kasimą ir priėmimą. P2P konsensusui reikėtų nepriklausomų mazgų, blokų apsikeitimo ir taisyklių, pagal kurias mazgai pasirenka grandinę gavę konkuruojančius blokus.
 
@@ -90,3 +90,32 @@ Kandidatas #5: 100 mokejimu, 256 bandymu, 1.137 ms
 Balansai liko neneigiami. Simuliacija sustojo, kai neliko įvykdomų mokėjimų. Visų 35 likusių mokėjimų siuntėjams trūko lėšų.
 
 2 darbo v0.1 atskaita yra `task-2-v0.1` (`97f45bd`). Šio leidimo žyma `task-2-v0.2` skirta v0.3 palyginimui.
+
+## Papildymas – lygiagretus kasimas
+
+Šioje šakoje rankinis meniu ir automatinė simuliacija visada kasa lygiagrečiai. Rankiniame meniu kasimą paleidžia punktas **5**. Komandos iš repozitorijos šaknies:
+
+```powershell
+dotnet run --project BlockchainSimulation -c Release
+dotnet run --project BlockchainSimulation -c Release -- --simulate
+dotnet run --project BlockchainSimulation -c Release -- --compare-mining
+```
+
+[Kasimo kode](BlockchainSimulation/Services/BlockchainService.cs) `MineCandidatesParallel` iš anksto paskirsto rato bandymų porcijas ir paleidžia iki penkių kandidatų per `Parallel.For`. Pirmame rate kiekvienas gauna iki 256 bandymų. Jei sprendimo nėra, kito rato porcija dvigubėja ir kiekvienas kandidatas tęsia savo `nonce` seką. Paskirstant paskutinį ratą laikomasi 1 000 000 bendros bandymų ribos.
+
+Pirmas tinkamą maišą radęs vykdytojas užfiksuoja laimėtoją su `lock` ir per `CancellationTokenSource` praneša kitiems, kad jie gali sustoti. Kiekvienas vykdytojas keičia tik savo kandidatą. Kai visi baigia, `MineNextBlock` laimėtoją perduoda `AcceptBlock`. Tik sėkmingai patikrinus bloką atnaujinama grandinė, balansai ir fondas. Lygiagretaus kasimo suvestinėje bendras laikas yra realiai praėjęs laikas, o kandidato laikas rodomas atskirai.
+
+### Našumas ir teisingumas
+
+`--compare-mining` yra atskiras matavimas su sintetinėmis antraštėmis. Jis abiem režimams pateikia tas pačias penkių kandidatų antraštes ir **100 000 bandymų**. Matavimui naudojamas sudėtingumas 64, kad abu režimai atliktų visą darbą. Palyginamos kiekvieno kandidato galutinės maišos, po vieno apšilimo atliekami penki matavimai, o režimų tvarka kaitaliojama. Laikas matuojamas vienodai abiem režimams ir apima ratų valdymą bei lygiagrečių vykdytojų planavimą.
+
+2026-12-10, Windows x64, Ryzen 9 9900X, .NET 9, Release:
+
+| Kasimo režimas | Vidurkis, ms | Min.–maks., ms |
+| --- | ---: | ---: |
+| Nuoseklus | 110,311 | 109,242–112,077 |
+| Lygiagretus | 38,944 | 38,506–39,662 |
+
+Tą patį bandymų kiekį lygiagretus režimas šiame matavime atliko **apie 2,83 karto greičiau**. Tai fiksuoto darbo matavimas. Įprastoje simuliacijoje kandidatai gali rasti sprendimą skirtingu momentu ir laimėtojo mokėjimai gali skirtis.
+
+Praėjo **30 xUnit testų**. Lygiagrečiam kasimui patikrinta, kad laimėtojas tik vienas, iki jo priėmimo būsena nesikeičia, o pasibaigus ratui tęsiamos `nonce` sekos ir neviršijama bendra riba. Rankiniame režime lygiagrečiai iškastas ir patvirtintas vienas mokėjimas. Pilname bandyme lygiagrečiai įtraukti **9 965** mokėjimai, **35** liko laukti. Atmestų mokėjimų nebuvo, o bendra lėšų suma liko **490 215 732**.
