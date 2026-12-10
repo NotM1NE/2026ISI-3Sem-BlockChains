@@ -254,9 +254,11 @@ public class BlockchainService
 
         if (block.TransactionRoot != MerkleTree.CalculateRoot(block.Transactions))
             throw new InvalidOperationException("Invalid Merkle root.");
+            
         string expectedHash = CalculateBlockHash(block);
         if (block.Hash != expectedHash)
             throw new InvalidOperationException("Invalid block hash.");
+
         if (!expectedHash.StartsWith(new string('0', _settings.Difficulty), StringComparison.Ordinal))
             throw new InvalidOperationException("Invalid proof of work.");
 
