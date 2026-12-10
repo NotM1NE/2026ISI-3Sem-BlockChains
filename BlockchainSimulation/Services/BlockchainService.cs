@@ -39,13 +39,16 @@ public class BlockchainService
         Random random)
     {
         if (pendingPayments.Count == 0)
-            return new MiningResult { StopReason = MiningResult.EmptyPool };
+            return new MiningResult
+            {
+                StopReason = MiningResult.EmptyPool
+            };
 
         var candidates = CreateCandidates(chain, pendingPayments, balances, random);
         if (candidates.Count == 0)
             return new MiningResult { StopReason = MiningResult.NoExecutablePayments };
 
-        MiningResult result = MineCandidates(candidates);
+        var result = MineCandidates(candidates);
         if (result.Block is Block winner)
             AcceptBlock(winner, chain, pendingPayments, balances);
 
@@ -56,96 +59,112 @@ public class BlockchainService
         IReadOnlyList<Block> chain,
         IReadOnlyList<Payment> pendingPayments,
         Dictionary<string, long> balances,
-        Random random)
+    Random random)
     {
-        var confirmed = chain.SelectMany(block => block.Transactions).ToArray();
-        var confirmedIds = confirmed.Select(payment => payment.Id).ToHashSet();
-        var confirmedSequences = confirmed.Select(payment => payment.Sequence).ToHashSet();
-        var eligible = pendingPayments.Where(payment =>
-            !confirmedIds.Contains(payment.Id) &&
-            !confirmedSequences.Contains(payment.Sequence) &&
-            TransactionService.GetValidationError(payment, balances) is null).ToArray();
-
-        var candidates = new List<MiningCandidate>(CandidateCount);
+        var eligible = GetEligiblePayments(chain, pendingPayments, balances);
+        string previousHash = chain[^1].Hash;
         long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var candidates = new List<MiningCandidate>(CandidateCount);
+
         for (int number = 1; number <= CandidateCount; number++)
         {
-            var temporaryBalances = new Dictionary<string, long>(balances);
-            var selected = new List<Payment>();
-            var selectedIds = new HashSet<string>();
-            var selectedSequences = new HashSet<int>();
             random.Shuffle(eligible.AsSpan());
+            var selected = SelectPayments(eligible, balances);
 
-            foreach (Payment payment in eligible)
-            {
-                if (selectedIds.Contains(payment.Id) || selectedSequences.Contains(payment.Sequence) ||
-                    !TransactionService.TryApply(payment, temporaryBalances))
-                    continue;
-
-                selected.Add(payment);
-                selectedIds.Add(payment.Id);
-                selectedSequences.Add(payment.Sequence);
-                if (selected.Count == _settings.MaxTransactionPerBlock)
-                    break;
-            }
-
-            // If a full scan selects nothing, no payment can make the first balance change.
             if (selected.Count == 0)
-                return candidates;
+                break;
 
-            candidates.Add(new MiningCandidate
+            var block = new Block
             {
-                Number = number,
-                Block = new Block
-                {
-                    PreviousHash = chain[^1].Hash,
-                    Timestamp = timestamp,
-                    Difficulty = _settings.Difficulty,
-                    Transactions = selected,
-                    TransactionRoot = MerkleTree.CalculateRoot(selected)
-                }
-            });
+                PreviousHash = previousHash,
+                Timestamp = timestamp,
+                Difficulty = _settings.Difficulty,
+                Transactions = selected,
+                TransactionRoot = MerkleTree.CalculateRoot(selected)
+            };
+
+            candidates.Add(new MiningCandidate { Number = number, Block = block });
         }
 
         return candidates;
     }
 
+    private static Payment[] GetEligiblePayments(
+        IReadOnlyList<Block> chain,
+        IReadOnlyList<Payment> pendingPayments,
+        IReadOnlyDictionary<string, long> balances)
+    {
+        var confirmed = chain.SelectMany(block => block.Transactions).ToArray();
+        var confirmedIds = confirmed.Select(payment => payment.Id).ToHashSet();
+        var confirmedSequences = confirmed.Select(payment => payment.Sequence).ToHashSet();
+
+        return pendingPayments.Where(payment =>
+            !confirmedIds.Contains(payment.Id) &&
+            !confirmedSequences.Contains(payment.Sequence) &&
+            TransactionService.GetValidationError(payment, balances) is null).ToArray();
+    }
+
+    private List<Payment> SelectPayments(
+        IEnumerable<Payment> payments,
+        Dictionary<string, long> balances)
+    {
+        var temporaryBalances = new Dictionary<string, long>(balances);
+        var selected = new List<Payment>();
+        var selectedIds = new HashSet<string>();
+        var selectedSequences = new HashSet<int>();
+
+        foreach (Payment payment in payments)
+        {
+            if (selectedIds.Contains(payment.Id) || selectedSequences.Contains(payment.Sequence))
+                continue;
+
+            if (!TransactionService.TryApply(payment, temporaryBalances))
+                continue;
+
+            selected.Add(payment);
+            selectedIds.Add(payment.Id);
+            selectedSequences.Add(payment.Sequence);
+
+            if (selected.Count == _settings.MaxTransactionPerBlock)
+                break;
+        }
+
+        return selected;
+    }
+
     internal MiningResult MineCandidates(IReadOnlyList<MiningCandidate> candidates)
     {
-        var result = new MiningResult { Candidates = candidates };
+        var result = new MiningResult 
+        { 
+            Candidates = candidates 
+        };
+        
         string prefix = new('0', _settings.Difficulty);
         int budget = _settings.InitialCandidateAttempts;
 
         while (result.Attempts < _settings.MaxMiningAttempts)
         {
-            foreach (MiningCandidate candidate in candidates)
+            foreach (var candidate in candidates)
             {
-                int slice = Math.Min(budget, _settings.MaxMiningAttempts - result.Attempts);
-                if (slice == 0)
+                int attemptBudget = Math.Min(budget, _settings.MaxMiningAttempts - result.Attempts);
+                if (attemptBudget == 0)
                     break;
 
+                int previousAttempts = candidate.Attempts;
                 var timer = Stopwatch.StartNew();
-                for (int attempt = 0; attempt < slice; attempt++)
-                {
-                    Block block = candidate.Block;
-                    // Identical headers across candidates still search disjoint nonce sequences.
-                    block.Nonce = candidate.Number - 1 + (long)CandidateCount * candidate.Attempts;
-                    block.Hash = CalculateBlockHash(block);
-                    candidate.Attempts++;
-                    result.Attempts++;
-                    if (block.Hash.StartsWith(prefix, StringComparison.Ordinal))
-                    {
-                        result.Block = block;
-                        result.WinnerNumber = candidate.Number;
-                        break;
-                    }
-                }
-
+                bool found = TryMineCandidate(candidate, attemptBudget, prefix);
                 timer.Stop();
+
+                result.Attempts += candidate.Attempts - previousAttempts;
                 candidate.MiningTime += timer.Elapsed;
                 result.MiningTime += timer.Elapsed;
-                if (result.Block is not null)
+
+                if (found)
+                {
+                    result.Block = candidate.Block;
+                    result.WinnerNumber = candidate.Number;
                     return result;
+                }
             }
 
             budget = (int)Math.Min((long)budget * _settings.CandidateBudgetMultiplier, _settings.MaxMiningAttempts);
@@ -153,6 +172,23 @@ public class BlockchainService
 
         result.StopReason = MiningResult.AttemptLimitReached;
         return result;
+    }
+
+    private static bool TryMineCandidate(MiningCandidate candidate, int attemptBudget, string prefix)
+    {
+        var block = candidate.Block;
+        for (int attempt = 0; attempt < attemptBudget; attempt++)
+        {
+            // Each candidate searches its own nonce sequence across all rounds.
+            block.Nonce = candidate.Number - 1 + (long)CandidateCount * candidate.Attempts;
+            block.Hash = CalculateBlockHash(block);
+            candidate.Attempts++;
+
+            if (block.Hash.StartsWith(prefix, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     internal void AcceptBlock(

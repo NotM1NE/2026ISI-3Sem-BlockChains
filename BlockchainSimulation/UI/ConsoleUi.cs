@@ -111,8 +111,10 @@ public static class ConsoleUi
 
         if (debug)
         {
-            Console.WriteLine($"Maisos ivestis: {TransactionService.GetHashInput(payment)}");
-            Console.WriteLine($"Mokejimo ID:    {payment.Id}");
+            Console.WriteLine("[DEBUG] Laukai: siuntejo ID | gavejo ID | suma | eiles numeris");
+            Console.WriteLine($"[DEBUG] Maisos ivestis: {TransactionService.GetHashInput(payment)}");
+            Console.WriteLine("[DEBUG] Ivestis paverciama UTF-8 baitais ir perduodama 1 darbo maisos funkcijai.");
+            Console.WriteLine($"[DEBUG] Gautas mokejimo ID: {payment.Id}");
         }
 
         if (TransactionService.GetValidationError(payment, balances) is not null)

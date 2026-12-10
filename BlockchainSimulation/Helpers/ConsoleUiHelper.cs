@@ -17,7 +17,7 @@ public static class ConsoleUiHelper
         Console.WriteLine($"nonce: {block.Nonce}");
         Console.WriteLine($"Kasimo bandymai: {result.Attempts}");
         Console.WriteLine(FormattableString.Invariant($"Kasimo laikas: {result.MiningTime.TotalMilliseconds:F3} ms"));
-        Console.WriteLine($"Laimejes kandidatas: {result.WinnerNumber}");
+        Console.WriteLine($"Sprendima rado kandidatas #{result.WinnerNumber}.");
         ShowCandidates(result);
     }
 
@@ -25,6 +25,9 @@ public static class ConsoleUiHelper
     {
         foreach (MiningCandidate candidate in result.Candidates)
         {
+            if (candidate.Attempts == 0)
+                continue;
+
             Console.WriteLine(FormattableString.Invariant(
                 $"Kandidatas #{candidate.Number}: {candidate.Block.Transactions.Count} mokejimu, {candidate.Attempts} bandymu, {candidate.MiningTime.TotalMilliseconds:F3} ms"));
         }
