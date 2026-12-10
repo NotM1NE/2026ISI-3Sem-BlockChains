@@ -117,7 +117,8 @@ public static class ConsoleUi
             Console.WriteLine($"[DEBUG] Gautas mokejimo ID: {payment.Id}");
         }
 
-        if (TransactionService.GetValidationError(payment, balances) is not null)
+        if (TransactionService.GetPaymentDataError(payment, balances) is not null ||
+            !TransactionService.HasValidId(payment))
         {
             Console.WriteLine("Mokejimas atmestas: neteisingi duomenys arba ID.");
             return;

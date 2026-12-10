@@ -32,10 +32,18 @@ internal static class MerkleTree
             int parent = 0;
             for (int index = 0; index < count; index += 2)
             {
-                int right = Math.Min(index + 1, count - 1);
-                Node(level, index).CopyTo(children);
-                Node(level, right).CopyTo(children.AsSpan(Hashing.DigestBytes));
-                // Both children have been copied, so their parent can reuse space in the level.
+                var left = Node(level, index);
+                var right = left;
+
+                if (index + 1 < count)
+                {
+                    right = Node(level, index + 1);
+                }
+
+                left.CopyTo(children);
+                right.CopyTo(children.AsSpan(Hashing.DigestBytes));
+
+                // The parent can reuse space in the level once both children have been copied.
                 Hashing.ComputeBytes(children, Node(level, parent));
                 parent++;
             }

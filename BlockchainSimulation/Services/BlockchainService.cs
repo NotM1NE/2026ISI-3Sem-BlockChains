@@ -96,10 +96,23 @@ public class BlockchainService
         var confirmedIds = confirmed.Select(payment => payment.Id).ToHashSet();
         var confirmedSequences = confirmed.Select(payment => payment.Sequence).ToHashSet();
 
-        return pendingPayments.Where(payment =>
-            !confirmedIds.Contains(payment.Id) &&
-            !confirmedSequences.Contains(payment.Sequence) &&
-            TransactionService.GetValidationError(payment, balances) is null).ToArray();
+        var eligible = new List<Payment>();
+
+        foreach (var payment in pendingPayments)
+        {
+            if (confirmedIds.Contains(payment.Id) || confirmedSequences.Contains(payment.Sequence))
+                continue;
+
+            if (TransactionService.GetPaymentDataError(payment, balances) is not null)
+                continue;
+
+            if (!TransactionService.HasValidId(payment))
+                continue;
+
+            eligible.Add(payment);
+        }
+
+        return eligible.ToArray();
     }
 
     private List<Payment> SelectPayments(
@@ -225,9 +238,13 @@ public class BlockchainService
         var usedSequences = history.Select(payment => payment.Sequence).ToHashSet();
         foreach (Payment payment in block.Transactions)
         {
-            string? error = TransactionService.GetValidationError(payment, confirmedBalances);
+            string? error = TransactionService.GetPaymentDataError(payment, confirmedBalances);
             if (error is not null)
                 throw new InvalidOperationException(error);
+
+            if (!TransactionService.HasValidId(payment))
+                throw new InvalidOperationException("Invalid payment ID.");
+
             if (!usedIds.Add(payment.Id) || !usedSequences.Add(payment.Sequence))
                 throw new InvalidOperationException("Duplicate or previously confirmed payment.");
             if (!TransactionService.TryApply(payment, confirmedBalances))

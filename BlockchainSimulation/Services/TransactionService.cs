@@ -53,16 +53,20 @@ public static class TransactionService
         return Hashing.Compute(Encoding.UTF8.GetBytes(GetHashInput(payment)));
     }
 
-    internal static string? GetValidationError(Payment payment, IReadOnlyDictionary<string, long> balances)
+    internal static bool HasValidId(Payment payment)
+    {
+        string expectedId = CalculateId(payment);
+
+        return payment.Id == expectedId;
+    }
+
+    internal static string? GetPaymentDataError(Payment payment, IReadOnlyDictionary<string, long> balances)
     {
         if (payment.Amount <= 0 || payment.Sequence <= 0)
             return "Payment amount and sequence must be positive.";
-        if (string.IsNullOrEmpty(payment.Sender) || string.IsNullOrEmpty(payment.Receiver) ||
-            payment.Sender == payment.Receiver ||
-            !balances.ContainsKey(payment.Sender) || !balances.ContainsKey(payment.Receiver))
+
+        if (string.IsNullOrEmpty(payment.Sender) || string.IsNullOrEmpty(payment.Receiver) || payment.Sender == payment.Receiver || !balances.ContainsKey(payment.Sender) || !balances.ContainsKey(payment.Receiver))
             return "Payment must have known and distinct participants.";
-        if (payment.Id != CalculateId(payment))
-            return "Invalid payment ID.";
 
         return null;
     }
