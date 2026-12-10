@@ -10,7 +10,7 @@ namespace BlockchainSimulation.Services;
 
 public class BlockchainService
 {
-    private const int CandidateCount = 5;
+    internal const int CandidateCount = 5;
 
     private readonly SimulationSettings _settings;
 
