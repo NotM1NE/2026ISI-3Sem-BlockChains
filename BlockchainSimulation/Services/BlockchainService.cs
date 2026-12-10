@@ -62,7 +62,13 @@ public class BlockchainService
         }
 
         if (selected.Count == 0)
-            return new MiningResult { StopReason = MiningResult.NoExecutablePayments };
+        {
+            return new MiningResult
+            {
+                StopReason = MiningResult.NoExecutablePayments
+            };
+        }
+
 
         var block = new Block
         {
@@ -150,11 +156,19 @@ public class BlockchainService
         return confirmedBalances;
     }
 
-    private static bool TryApplyPayment(Payment payment, Dictionary<string, long> balances)
+    private static bool TryApplyPayment(
+        Payment payment,
+        Dictionary<string, long> balances)
     {
-        return payment.Sequence > 0 &&
-            payment.Id == TransactionService.CalculateId(payment) &&
-            TransactionService.TryApply(payment, balances);
+        if (payment.Sequence <= 0)
+            return false;
+
+        string expectedId = TransactionService.CalculateId(payment);
+
+        if (payment.Id != expectedId)
+            return false;
+
+        return TransactionService.TryApply(payment, balances);
     }
 
     private static string CalculateTransactionRoot(IEnumerable<Payment> payments)

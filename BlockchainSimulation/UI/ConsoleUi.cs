@@ -10,11 +10,13 @@ public static class ConsoleUi
     public static void Run(BlockchainService blockchain, SimulationSettings settings)
     {
         var random = new Random(settings.Seed);
-        var users = UserGenerator.Generate(
-            settings.DemoUserCount, random, settings.MinInitialBalance, settings.DemoMaxInitialBalance);
+        var users = UserGenerator.Generate(settings.DemoUserCount, random, settings.MinInitialBalance, settings.DemoMaxInitialBalance);
         var balances = users.ToDictionary(user => user.PublicKey, user => user.InitialBalance);
         var pendingPayments = new List<Payment>();
-        var chain = new List<Block> { blockchain.CreateGenesis() };
+        var chain = new List<Block> 
+        { 
+            blockchain.CreateGenesis() 
+        };
 
         int nextSequence = 1;
         bool debug = false;
@@ -107,8 +109,10 @@ public static class ConsoleUi
 
         if (debug)
         {
-            Console.WriteLine($"Maisos ivestis: {TransactionService.GetHashInput(payment)}");
-            Console.WriteLine($"Mokejimo ID:    {payment.Id}");
+            Console.WriteLine("[DEBUG] Laukai: siuntejo ID | gavejo ID | suma | eiles numeris");
+            Console.WriteLine($"[DEBUG] Maisos ivestis: {TransactionService.GetHashInput(payment)}");
+            Console.WriteLine("[DEBUG] Ivestis paverciama UTF-8 baitais ir perduodama 1 darbo maisos funkcijai.");
+            Console.WriteLine($"[DEBUG] Gautas mokejimo ID: {payment.Id}");
         }
 
         var preview = new Dictionary<string, long>(balances);

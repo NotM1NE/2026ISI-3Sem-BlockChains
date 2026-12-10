@@ -18,7 +18,7 @@ public static class UserGenerator
             users.Add(new User
             {
                 Name = Names[random.Next(Names.Length)],
-                PublicKey = (index + 1).ToString("x8"),
+                PublicKey = (index + 1).ToString("x8"), // 16 sistema generuojamas 
                 InitialBalance = random.Next(minBalance - 1, maxBalance) + 1
             });
         }
