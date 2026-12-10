@@ -24,29 +24,13 @@ public class SimulationService
     {
         var timer = Stopwatch.StartNew();
         var random = new Random(_settings.Seed);
-        var users = UserGenerator.Generate(
-            _settings.UserCount, random, _settings.MinInitialBalance, _settings.MaxInitialBalance);
+        var users = UserGenerator.Generate(_settings.UserCount, random, _settings.MinInitialBalance, _settings.MaxInitialBalance);
         var balances = users.ToDictionary(user => user.PublicKey, user => user.InitialBalance);
         long initialFunds = balances.Values.Sum();
+
         var generatedPayments = TransactionService.Generate(users, _settings.PaymentCount, _settings.MaxPaymentAmount, random);
-        int generated = generatedPayments.Count;
-        var pendingPayments = new List<Payment>(generated);
         var rejectedPayments = new List<PendingPaymentReport>();
-        var ids = new HashSet<string>();
-        var sequences = new HashSet<int>();
-        foreach (Payment payment in generatedPayments)
-        {
-            if (TransactionService.GetValidationError(payment, balances) is not null)
-                rejectedPayments.Add(new PendingPaymentReport { Payment = payment, Reason = "Neteisingi mokejimo duomenys arba ID." });
-            else if (ids.Contains(payment.Id) || sequences.Contains(payment.Sequence))
-                rejectedPayments.Add(new PendingPaymentReport { Payment = payment, Reason = "ID arba eiles numeris jau panaudotas." });
-            else
-            {
-                ids.Add(payment.Id);
-                sequences.Add(payment.Sequence);
-                pendingPayments.Add(payment);
-            }
-        }
+        var pendingPayments = CreatePaymentPool(generatedPayments, balances, rejectedPayments);
 
         string outputDirectory = Path.Combine("results", "simulation");
         Directory.CreateDirectory(outputDirectory);
@@ -55,24 +39,15 @@ public class SimulationService
         WriteJson(outputDirectory, "rejected-payments.json", rejectedPayments);
 
         var chain = new List<Block> { _blockchain.CreateGenesis() };
-        MiningResult result;
-        while (true)
-        {
-            result = _blockchain.MineNextBlock(chain, pendingPayments, balances, random);
-            if (result.Block is null)
-            {
-                ConsoleUiHelper.ShowCandidates(result);
-                break;
-            }
+        var result = MineBlocks(chain, pendingPayments, balances, random);
 
-            ConsoleUiHelper.ShowBlock(chain.Count - 1, result);
-        }
-
+        int generated = generatedPayments.Count;
         int included = chain.Sum(block => block.Transactions.Count);
         int rejected = rejectedPayments.Count;
         long finalFunds = balances.Values.Sum();
         if (initialFunds != finalFunds || balances.Values.Any(balance => balance < 0))
             throw new InvalidOperationException("The simulation produced inconsistent balances.");
+
         if (included + rejected + pendingPayments.Count != generated)
             throw new InvalidOperationException("The simulation produced inconsistent payment totals.");
 
@@ -99,6 +74,68 @@ public class SimulationService
         Console.WriteLine(FormattableString.Invariant($"Bendra trukme: {timer.Elapsed.TotalSeconds:F3} s"));
         Console.WriteLine($"Sustojimo priezastis: {ConsoleUiHelper.GetStopMessage(result.StopReason)}");
         Console.WriteLine($"JSON failu katalogas: {outputDirectory}");
+    }
+
+    private static List<Payment> CreatePaymentPool(
+        IReadOnlyList<Payment> generatedPayments,
+        IReadOnlyDictionary<string, long> balances,
+        List<PendingPaymentReport> rejectedPayments)
+    {
+        var pendingPayments = new List<Payment>(generatedPayments.Count);
+        var ids = new HashSet<string>();
+        var sequences = new HashSet<int>();
+
+        foreach (var payment in generatedPayments)
+        {
+            string? rejectionReason = null;
+
+            if (TransactionService.GetPaymentDataError(payment, balances) is not null ||
+                !TransactionService.HasValidId(payment))
+            {
+                rejectionReason = "Neteisingi mokejimo duomenys arba ID.";
+            }
+            else if (ids.Contains(payment.Id) || sequences.Contains(payment.Sequence))
+            {
+                rejectionReason = "ID arba eiles numeris jau panaudotas.";
+            }
+
+            if (rejectionReason is not null)
+            {
+                rejectedPayments.Add(new PendingPaymentReport
+                {
+                    Payment = payment,
+                    Reason = rejectionReason
+                });
+
+                continue;
+            }
+
+            ids.Add(payment.Id);
+            sequences.Add(payment.Sequence);
+            pendingPayments.Add(payment);
+        }
+
+        return pendingPayments;
+    }
+
+    private MiningResult MineBlocks(
+        List<Block> chain,
+        List<Payment> pendingPayments,
+        Dictionary<string, long> balances,
+        Random random)
+    {
+        while (true)
+        {
+            var result = _blockchain.MineNextBlock(chain, pendingPayments, balances, random);
+
+            if (result.Block is null)
+            {
+                ConsoleUiHelper.ShowCandidates(result);
+                return result;
+            }
+
+            ConsoleUiHelper.ShowBlock(chain.Count - 1, result);
+        }
     }
 
     private static void WriteJson<T>(string directory, string fileName, T value)
