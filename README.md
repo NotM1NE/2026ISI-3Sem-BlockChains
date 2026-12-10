@@ -37,3 +37,39 @@ dotnet run --project BlockchainSimulation -c Release -- --bitcoin-merkle Bitcoin
 Mainnet 100 000 txid gauti iš užduoties vektoriaus. Per [viešą Bitcoin RPC](https://bitcoin.publicnode.com/) iškviesti getblockhash ir abu getblockheader variantai. Išsaugotas [RPC atsakymas](BitcoinDataAnalysis/fixtures/block100000-rpc.json) sutapo su [Blockstream Esplora antrašte](https://blockstream.info/block/000000000003ba27aa200b1cecaad478d2b00432346c3f1f3986da1afd33e506) ir abiem Merkle programomis. Regtest šaknis tikrinta per vietinį Bitcoin Core RPC.
 
 **Patikra.** Praėjo 11 Merkle atvejų, įskaitant istorinį ir išsaugotą vietinį regtest vektorių. Skaičiavimą ir patikrą padėjo parengti „OpenAI Codex“.
+
+## 2 užduoties dalis. Vietinis Bitcoin Core ir vienas mokėjimas
+
+Patikrinta 2026-12-10 „Windows x64“ aplinkoje, naudojant `bitcoind` ir `bitcoin-cli` **30.2.0**, „Python“ **3.14.3**, „GnuPG“ iš „Git for Windows“ ir „PowerShell“. [Oficialaus Windows archyvo](https://bitcoincore.org/bin/bitcoin-core-30.2/) SHA-256 suma sutapo su pasirašytu `SHA256SUMS`. Su [Bitcoin Core Guix statytojų raktais](https://github.com/bitcoin-core/guix.sigs/tree/15aa366609653998c5254acc697cf04c373ed8c5/builder-keys) patikrinti aštuoni galiojantys parašai. Archyvas ir parašų duomenys nurodyti [core-verification.json](BitcoinDataAnalysis/evidence/core-verification.json); atsisiuntimo patikros eiga naudojama iš [Bitcoin Core dokumentacijos](https://bitcoincore.org/en/download/).
+
+Komandos iš `BitcoinDataAnalysis` katalogo. `$bin` pakeisk į patikrinto ir išskleisto Bitcoin Core archyvo `bin` katalogą. `node-data` turi būti naujas, jei nori atkurti visą laboratoriją nuo nulio. Programos naudoja tik standartinę Python biblioteką, o RPC kviečia per oficialų `bitcoin-cli`. Taip mazgas ir Python naudoja tą patį tinklą, katalogą bei vietinį autentifikavimą.
+
+```powershell
+$bin = 'C:\kelias\iki\bitcoin-30.2\bin'
+py -3.14 -m venv --without-pip .venv
+$python = '.\.venv\Scripts\python.exe'
+& $python regtest_lab.py --bitcoind "$bin\bitcoind.exe" --bitcoin-cli "$bin\bitcoin-cli.exe" --datadir .\node-data --evidence .\local-evidence
+```
+
+Scenarijus paleidžia `regtest` mazgą, kurio RPC pasiekiamas tik iš šio kompiuterio, ir išsaugo `getblockchaininfo`, `getnetworkinfo` bei `getconnectioncount`. Sukuriamos dvi piniginės, sugeneruojamas pirmas 101 blokas ir iš mokėtojo nusiunčiamas 1 regtest BTC. Gavėjo būsena įrašoma prieš ir po naujo bloko. Esamai laboratorijai analizuoti naudok jos duomenų katalogą bei išsaugotus rezultatus.
+
+| Stebėjimas | Atlikto bandymo rezultatas |
+| --- | --- |
+| Naujas mazgas | `regtest`, 0 blokų, 0 ryšių |
+| MIF po 101 bloko | 50 BTC galima išleisti, 5 000 BTC dar nesubrendę |
+| Mokėjimas prieš bloką | 0 patvirtinimų, mempool yra 1 mokėjimas |
+| Mokėjimas po bloko | 1 patvirtinimas, mempool tuščias |
+| Blokas | Aukštis 102, coinbase ir mūsų mokėjimas |
+
+Mokėjimas `5fc0535f4e6de1ff88f917ba28a3d4a3e5dc98915952fe27cc7fbd4aba45785d` pateko į bloką `34fb8f5ad53e686d5506e1770700b41708c427860b1291d8f0d8cfd969bef104`. [Laboratorijos įrodymai](BitcoinDataAnalysis/evidence/lab.json) gauti 2026-12-10 12:37 Vilniaus laiku (JSON laikas pateiktas UTC). Vietinė mazgo būsena ir darbo piniginės lieka `node-data/`.
+
+### Greita demonstracija šioje darbo kopijoje
+
+Šiame kompiuteryje patikrinti vykdomieji failai jau yra ignoruojamame `work/bitcoin-core/bin/`, o sustabdyta 102 blokų laboratorijos būsena – `node-data/`. Atnaujinti tą pačią būseną galima viename terminale paleidus:
+
+```powershell
+$bin = (Resolve-Path .\work\bitcoin-core\bin).Path
+& "$bin\bitcoind.exe" -regtest -datadir="$((Resolve-Path .\node-data).Path)" -server=1 -listen=0 -connect=0 -dnsseed=0 -rpcbind=127.0.0.1
+```
+
+Atkurto mazgo būseną gali patikrinti per `bitcoin-cli -regtest -datadir=./node-data getblockchaininfo`. Baigęs stabdyk šį mazgą komanda `bitcoin-cli -regtest -datadir=./node-data stop`. Naujam mokėjimui rinkis kitą duomenų katalogą.

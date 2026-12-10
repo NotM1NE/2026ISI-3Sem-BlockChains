@@ -1,0 +1,107 @@
+{
+  "initial_node": {
+    "observed_at": "2026-12-10T10:37:47.354085+00:00",
+    "chain": {
+      "chain": "regtest",
+      "blocks": 0,
+      "headers": 0,
+      "bestblockhash": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+      "bits": "207fffff",
+      "target": "7fffff0000000000000000000000000000000000000000000000000000000000",
+      "difficulty": "4.656542373906925E-10",
+      "time": 1296688602,
+      "mediantime": 1296688602,
+      "verificationprogress": "0.000001999154497588335",
+      "initialblockdownload": true,
+      "chainwork": "0000000000000000000000000000000000000000000000000000000000000002",
+      "size_on_disk": 293,
+      "pruned": false,
+      "warnings": []
+    },
+    "network": {
+      "version": 300200,
+      "subversion": "/Satoshi:30.2.0/",
+      "protocolversion": 70016,
+      "localservices": "0000000000000c09",
+      "localservicesnames": [
+        "NETWORK",
+        "WITNESS",
+        "NETWORK_LIMITED",
+        "P2P_V2"
+      ],
+      "localrelay": true,
+      "timeoffset": 0,
+      "networkactive": true,
+      "connections": 0,
+      "connections_in": 0,
+      "connections_out": 0,
+      "networks": [
+        {
+          "name": "ipv4",
+          "limited": false,
+          "reachable": true,
+          "proxy": "",
+          "proxy_randomize_credentials": false
+        },
+        {
+          "name": "ipv6",
+          "limited": false,
+          "reachable": true,
+          "proxy": "",
+          "proxy_randomize_credentials": false
+        },
+        {
+          "name": "onion",
+          "limited": true,
+          "reachable": false,
+          "proxy": "",
+          "proxy_randomize_credentials": false
+        },
+        {
+          "name": "i2p",
+          "limited": true,
+          "reachable": false,
+          "proxy": "",
+          "proxy_randomize_credentials": false
+        },
+        {
+          "name": "cjdns",
+          "limited": true,
+          "reachable": false,
+          "proxy": "",
+          "proxy_randomize_credentials": false
+        }
+      ],
+      "relayfee": "0.00000100",
+      "incrementalfee": "0.00000100",
+      "localaddresses": [],
+      "warnings": []
+    },
+    "connections": 0
+  },
+  "miner_balances_after_101_blocks": {
+    "mine": {
+      "trusted": "50.00000000",
+      "untrusted_pending": "0E-8",
+      "immature": "5000.00000000"
+    },
+    "lastprocessedblock": {
+      "hash": "123cebdd5a70c56072ba98272117620b9c942180efa2761e143a4be6b2ac87da",
+      "height": 101
+    }
+  },
+  "recipient": "bcrt1q55xmk2zc8kw5g5gecyk5vwcehux2h3tda5c3vz",
+  "txid": "5fc0535f4e6de1ff88f917ba28a3d4a3e5dc98915952fe27cc7fbd4aba45785d",
+  "blockhash": "34fb8f5ad53e686d5506e1770700b41708c427860b1291d8f0d8cfd969bef104",
+  "before": {
+    "confirmations": 0,
+    "in_mempool": true,
+    "mempool_count": 1
+  },
+  "after": {
+    "confirmations": 1,
+    "in_mempool": false,
+    "mempool_count": 0
+  },
+  "raw_payment": "02000000000101273e4c6859f58ab1d4e872cc286b11220e3fc42596a08bcd43997369d072d1ae0000000000fdffffff02e60f102401000000160014b8d97bb7a97d2dbacd68f25e5d80a5fb3f2622a600e1f50500000000160014a50dbb28583d9d445119c12d463b19bf0cabc56d0247304402204df54224d694eb4fa97bacf69086a481be02727cb7e642294a387a8edd8553ca022056989c767a8770b03e98f78247ec2e36b93a836956b3a076574e7a771d442f4401210395e5b5d147c8667cfa9869321fa23e1ca7c87bcf9f31b51ef673886307bb36f865000000"
+}
