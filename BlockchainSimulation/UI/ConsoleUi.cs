@@ -38,7 +38,7 @@ public static class ConsoleUi
                     break;
 
                 case "2":
-                    AddPayment(users, balances, pendingPayments, debug, nextSequence);
+                    AddPayment(users, balances, pendingPayments, chain, debug, nextSequence);
                     nextSequence++;
 
                     break;
@@ -55,7 +55,10 @@ public static class ConsoleUi
                 case "5":
                     var result = blockchain.MineNextBlock(chain, pendingPayments, balances, random);
                     if (result.Block is null)
+                    {
+                        ConsoleUiHelper.ShowCandidates(result);
                         Console.WriteLine(ConsoleUiHelper.GetStopMessage(result.StopReason));
+                    }
                     else
                         ConsoleUiHelper.ShowBlock(chain.Count - 1, result);
                     break;
@@ -75,6 +78,7 @@ public static class ConsoleUi
         IReadOnlyList<User> users,
         Dictionary<string, long> balances,
         List<Payment> pendingPayments,
+        IReadOnlyList<Block> chain,
         bool debug,
         int sequence)
     {
@@ -109,6 +113,19 @@ public static class ConsoleUi
         {
             Console.WriteLine($"Maisos ivestis: {TransactionService.GetHashInput(payment)}");
             Console.WriteLine($"Mokejimo ID:    {payment.Id}");
+        }
+
+        if (TransactionService.GetValidationError(payment, balances) is not null)
+        {
+            Console.WriteLine("Mokejimas atmestas: neteisingi duomenys arba ID.");
+            return;
+        }
+
+        var knownPayments = pendingPayments.Concat(chain.SelectMany(block => block.Transactions));
+        if (knownPayments.Any(known => known.Id == payment.Id || known.Sequence == payment.Sequence))
+        {
+            Console.WriteLine("Mokejimas atmestas: ID arba eiles numeris jau panaudotas.");
+            return;
         }
 
         var preview = new Dictionary<string, long>(balances);

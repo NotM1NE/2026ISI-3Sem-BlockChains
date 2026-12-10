@@ -19,6 +19,13 @@ public static class SettingsExtensions
                 settings => settings.MaxMiningAttempts > 0,
                 "Simulation:MaxMiningAttempts must be greater than 0.")
             .Validate(
+                settings => settings.InitialCandidateAttempts > 0 &&
+                    settings.InitialCandidateAttempts <= settings.MaxMiningAttempts,
+                "Simulation:InitialCandidateAttempts must be positive and no greater than MaxMiningAttempts.")
+            .Validate(
+                settings => settings.CandidateBudgetMultiplier >= 2,
+                "Simulation:CandidateBudgetMultiplier must be at least 2.")
+            .Validate(
                 settings => settings.DemoUserCount >= 2 && settings.UserCount >= 2,
                 "Simulation:DemoUserCount and UserCount must each be at least 2.")
             .Validate(

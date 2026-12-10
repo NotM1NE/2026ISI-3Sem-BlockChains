@@ -5,6 +5,8 @@ public class SimulationSettings
     public int Difficulty { get; set; }
     public int MaxTransactionPerBlock { get; set; }
     public int MaxMiningAttempts { get; set; }
+    public int InitialCandidateAttempts { get; set; }
+    public int CandidateBudgetMultiplier { get; set; }
     public int Seed { get; set; }
     public int DemoUserCount { get; set; }
     public int DemoMaxInitialBalance { get; set; }

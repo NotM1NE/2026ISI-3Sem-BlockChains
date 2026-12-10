@@ -28,13 +28,31 @@ public class SimulationService
             _settings.UserCount, random, _settings.MinInitialBalance, _settings.MaxInitialBalance);
         var balances = users.ToDictionary(user => user.PublicKey, user => user.InitialBalance);
         long initialFunds = balances.Values.Sum();
-        var pendingPayments = TransactionService.Generate(users, _settings.PaymentCount, _settings.MaxPaymentAmount, random);
-        int generated = pendingPayments.Count;
+        var generatedPayments = TransactionService.Generate(users, _settings.PaymentCount, _settings.MaxPaymentAmount, random);
+        int generated = generatedPayments.Count;
+        var pendingPayments = new List<Payment>(generated);
+        var rejectedPayments = new List<PendingPaymentReport>();
+        var ids = new HashSet<string>();
+        var sequences = new HashSet<int>();
+        foreach (Payment payment in generatedPayments)
+        {
+            if (TransactionService.GetValidationError(payment, balances) is not null)
+                rejectedPayments.Add(new PendingPaymentReport { Payment = payment, Reason = "Neteisingi mokejimo duomenys arba ID." });
+            else if (ids.Contains(payment.Id) || sequences.Contains(payment.Sequence))
+                rejectedPayments.Add(new PendingPaymentReport { Payment = payment, Reason = "ID arba eiles numeris jau panaudotas." });
+            else
+            {
+                ids.Add(payment.Id);
+                sequences.Add(payment.Sequence);
+                pendingPayments.Add(payment);
+            }
+        }
 
         string outputDirectory = Path.Combine("results", "simulation");
         Directory.CreateDirectory(outputDirectory);
         WriteJson(outputDirectory, "initial-accounts.json", users);
-        WriteJson(outputDirectory, "generated-payments.json", pendingPayments);
+        WriteJson(outputDirectory, "generated-payments.json", generatedPayments);
+        WriteJson(outputDirectory, "rejected-payments.json", rejectedPayments);
 
         var chain = new List<Block> { _blockchain.CreateGenesis() };
         MiningResult result;
@@ -42,14 +60,16 @@ public class SimulationService
         {
             result = _blockchain.MineNextBlock(chain, pendingPayments, balances, random);
             if (result.Block is null)
+            {
+                ConsoleUiHelper.ShowCandidates(result);
                 break;
+            }
 
             ConsoleUiHelper.ShowBlock(chain.Count - 1, result);
         }
 
         int included = chain.Sum(block => block.Transactions.Count);
-        // Generated payments enter the pool with valid accounts, amounts and unique sequence numbers.
-        const int rejected = 0;
+        int rejected = rejectedPayments.Count;
         long finalFunds = balances.Values.Sum();
         if (initialFunds != finalFunds || balances.Values.Any(balance => balance < 0))
             throw new InvalidOperationException("The simulation produced inconsistent balances.");
@@ -68,6 +88,7 @@ public class SimulationService
 
         Console.WriteLine();
         Console.WriteLine("Simuliacijos suvestine");
+        Console.WriteLine($"Sugeneruotos saskaitos: {users.Count}");
         Console.WriteLine($"Sugeneruoti mokejimai: {generated}");
         Console.WriteLine($"Itraukti mokejimai: {included}");
         Console.WriteLine($"Atmesti mokejimai: {rejected}");
