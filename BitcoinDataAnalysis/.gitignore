@@ -1,0 +1,13 @@
+# Local Python environment
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Local Bitcoin Core state and credentials
+/node-data/
+.cookie
+wallet.dat
+wallets/
+.env
+.env.*
+!.env.example
