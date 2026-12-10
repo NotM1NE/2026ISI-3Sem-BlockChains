@@ -101,7 +101,7 @@ dotnet run --project BlockchainSimulation -c Release -- --simulate
 dotnet run --project BlockchainSimulation -c Release -- --compare-mining
 ```
 
-[Kasimo kode](BlockchainSimulation/Services/BlockchainService.cs) `MineCandidatesParallel` iš anksto paskirsto rato bandymų porcijas ir paleidžia iki penkių kandidatų per `Parallel.For`. Pirmame rate kiekvienas gauna iki 256 bandymų. Jei sprendimo nėra, kito rato porcija dvigubėja ir kiekvienas kandidatas tęsia savo `nonce` seką. Paskirstant paskutinį ratą laikomasi 1 000 000 bendros bandymų ribos.
+[Kasimo kode](BlockchainSimulation/Services/BlockchainService.cs) `MineCandidates` valdo ratus. `MineRound` paskirsto bandymų porcijas ir paleidžia iki penkių kandidatų per `Parallel.For`. Pirmame rate kiekvienas gauna iki 256 bandymų. Jei sprendimo nėra, kito rato porcija dvigubėja ir kiekvienas kandidatas tęsia savo `nonce` seką. Paskirstant paskutinį ratą laikomasi 1 000 000 bendros bandymų ribos.
 
 Pirmas tinkamą maišą radęs vykdytojas užfiksuoja laimėtoją su `lock` ir per `CancellationTokenSource` praneša kitiems, kad jie gali sustoti. Kiekvienas vykdytojas keičia tik savo kandidatą. Kai visi baigia, `MineNextBlock` laimėtoją perduoda `AcceptBlock`. Tik sėkmingai patikrinus bloką atnaujinama grandinė, balansai ir fondas. Lygiagretaus kasimo suvestinėje bendras laikas yra realiai praėjęs laikas, o kandidato laikas rodomas atskirai.
 

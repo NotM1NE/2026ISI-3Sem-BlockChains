@@ -73,7 +73,7 @@ internal static class MiningComparison
             candidates.Add(new MiningCandidate { Number = number, Block = block });
         }
 
-        return parallel ? blockchain.MineCandidatesParallel(candidates) : MineSequential(candidates, settings);
+        return parallel ? blockchain.MineCandidates(candidates) : MineSequential(candidates, settings);
     }
 
     private static MiningResult MineSequential(IReadOnlyList<MiningCandidate> candidates, SimulationSettings settings)

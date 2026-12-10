@@ -223,7 +223,7 @@ public class BlockchainServiceTests
 
         foreach (MiningCandidate candidate in candidates)
             candidate.Block.Timestamp = 123;
-        MiningResult result = fixture.Service.MineCandidatesParallel(candidates);
+        MiningResult result = fixture.Service.MineCandidates(candidates);
         Block winner = Assert.IsType<Block>(result.Block);
         Assert.Same(winner, candidates[result.WinnerNumber!.Value - 1].Block);
         Assert.Equal(candidates.Sum(candidate => candidate.Attempts), result.Attempts);
@@ -252,7 +252,7 @@ public class BlockchainServiceTests
         foreach (MiningCandidate candidate in candidates)
             candidate.Block.Timestamp = 123;
 
-        MiningResult result = fixture.Service.MineCandidatesParallel(candidates);
+        MiningResult result = fixture.Service.MineCandidates(candidates);
 
         Assert.Null(result.Block);
         Assert.Null(result.WinnerNumber);

@@ -48,7 +48,7 @@ public class BlockchainService
         if (candidates.Count == 0)
             return new MiningResult { StopReason = MiningResult.NoExecutablePayments };
 
-        var result = MineCandidatesParallel(candidates);
+        var result = MineCandidates(candidates);
         if (result.Block is Block winner)
             AcceptBlock(winner, chain, pendingPayments, balances);
 
@@ -145,7 +145,7 @@ public class BlockchainService
         return selected;
     }
 
-    internal MiningResult MineCandidatesParallel(IReadOnlyList<MiningCandidate> candidates)
+    internal MiningResult MineCandidates(IReadOnlyList<MiningCandidate> candidates)
     {
         var result = new MiningResult { Candidates = candidates };
         if (candidates.Count == 0)
@@ -155,60 +155,26 @@ public class BlockchainService
         }
 
         string prefix = new('0', _settings.Difficulty);
-        int budget = _settings.InitialCandidateAttempts;
+        int roundBudget = _settings.InitialCandidateAttempts;
         int previousAttempts = candidates.Sum(candidate => candidate.Attempts);
         var timer = Stopwatch.StartNew();
 
         while (result.Attempts < _settings.MaxMiningAttempts)
         {
-            var roundBudgets = new int[candidates.Count];
-            int remaining = _settings.MaxMiningAttempts - result.Attempts;
+            int attemptsLeft = _settings.MaxMiningAttempts - result.Attempts;
+            var winner = MineRound(candidates, prefix, roundBudget, attemptsLeft);
 
-            // Reserve each worker's budget before starting the round.
-            for (int index = 0; index < candidates.Count; index++)
-            {
-                roundBudgets[index] = Math.Min(budget, remaining);
-                remaining -= roundBudgets[index];
-            }
-
-            var winnerLock = new object();
-            MiningCandidate? winner = null;
-            using var cancellation = new CancellationTokenSource();
-
-            Parallel.For(0, candidates.Count, new ParallelOptions { MaxDegreeOfParallelism = CandidateCount }, index =>
-            {
-                if (roundBudgets[index] == 0 || cancellation.IsCancellationRequested)
-                    return;
-
-                var candidate = candidates[index];
-                var candidateTimer = Stopwatch.StartNew();
-                bool found = TryMineCandidate(candidate, roundBudgets[index], prefix, cancellation.Token);
-                candidateTimer.Stop();
-                candidate.MiningTime += candidateTimer.Elapsed;
-
-                if (!found)
-                    return;
-
-                lock (winnerLock)
-                {
-                    if (winner is null)
-                    {
-                        winner = candidate;
-                        cancellation.Cancel();
-                    }
-                }
-            });
-
-            // Parallel.For has joined all workers. The caller can now validate the winner.
             result.Attempts = candidates.Sum(candidate => candidate.Attempts) - previousAttempts;
-            if (winner is not null)
+
+            if (winner != null)
             {
                 result.Block = winner.Block;
                 result.WinnerNumber = winner.Number;
                 break;
             }
 
-            budget = (int)Math.Min((long)budget * _settings.CandidateBudgetMultiplier, _settings.MaxMiningAttempts);
+            long nextBudget = (long)roundBudget * _settings.CandidateBudgetMultiplier;
+            roundBudget = (int)Math.Min(nextBudget, _settings.MaxMiningAttempts);
         }
 
         timer.Stop();
@@ -220,6 +186,56 @@ public class BlockchainService
         return result;
     }
 
+    private static MiningCandidate? MineRound(
+        IReadOnlyList<MiningCandidate> candidates,
+        string prefix,
+        int roundBudget,
+        int attemptsLeft)
+    {
+        var attemptLimits = new int[candidates.Count];
+        for (int index = 0; index < candidates.Count; index++)
+        {
+            attemptLimits[index] = Math.Min(roundBudget, attemptsLeft);
+            attemptsLeft -= attemptLimits[index];
+        }
+
+        var winnerLock = new object();
+        MiningCandidate? winner = null;
+        using var cancellation = new CancellationTokenSource();
+
+        var options = new ParallelOptions { MaxDegreeOfParallelism = CandidateCount };
+        Parallel.For(0, candidates.Count, options, MineOneCandidate);
+
+        return winner;
+
+        void MineOneCandidate(int index)
+        {
+            int attemptLimit = attemptLimits[index];
+            if (attemptLimit == 0 || cancellation.IsCancellationRequested)
+                return;
+
+            var candidate = candidates[index];
+            var timer = Stopwatch.StartNew();
+
+            bool found = TryMineCandidate(candidate, attemptLimit, prefix, cancellation.Token);
+
+            timer.Stop();
+            candidate.MiningTime += timer.Elapsed;
+
+            if (!found)
+                return;
+
+            lock (winnerLock)
+            {
+                if (winner is not null)
+                    return;
+
+                winner = candidate;
+                cancellation.Cancel();
+            }
+        }
+    }
+
     internal static bool TryMineCandidate(
         MiningCandidate candidate,
         int attemptBudget,
@@ -227,8 +243,11 @@ public class BlockchainService
         CancellationToken cancellationToken = default)
     {
         var block = candidate.Block;
-        for (int attempt = 0; attempt < attemptBudget && !cancellationToken.IsCancellationRequested; attempt++)
+        for (int attempt = 0; attempt < attemptBudget; attempt++)
         {
+            if (cancellationToken.IsCancellationRequested)
+                return false;
+
             // Each candidate searches its own nonce sequence across all rounds.
             block.Nonce = candidate.Number - 1 + (long)CandidateCount * candidate.Attempts;
             block.Hash = CalculateBlockHash(block);
