@@ -47,10 +47,10 @@ public class BlockchainService
         var temporaryBalances = new Dictionary<string, long>(balances);
         var selected = new List<Payment>();
 
-        Payment[] candidates = pendingPayments.ToArray();
+        var candidates = pendingPayments.ToArray();
         random.Shuffle(candidates.AsSpan());
 
-        foreach (Payment payment in candidates)
+        foreach (var payment in candidates)
         {
             if (!TryApplyPayment(payment, temporaryBalances))
                 continue;
