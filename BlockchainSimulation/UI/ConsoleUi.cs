@@ -54,6 +54,9 @@ public static class ConsoleUi
                     break;
 
                 case "5":
+                    var debugState = debug
+                        ? balances.ToDictionary(entry => entry.Key, entry => entry.Value.ToList())
+                        : null;
                     var result = blockchain.MineNextBlock(chain, pendingPayments, balances, random);
                     if (result.Block is null)
                     {
@@ -61,7 +64,23 @@ public static class ConsoleUi
                         Console.WriteLine(ConsoleUiHelper.GetStopMessage(result.StopReason));
                     }
                     else
+                    {
                         ConsoleUiHelper.ShowBlock(chain.Count - 1, result);
+                        if (debugState is not null)
+                        {
+                            foreach (Payment confirmed in result.Block.Transactions)
+                            {
+                                var before = debugState[confirmed.Sender].ToArray();
+                                if (!TransactionService.TryApply(confirmed, debugState))
+                                {
+                                    Console.WriteLine("[DEBUG] Nepavyko atkurti bloko UTXO eigos.");
+                                    break;
+                                }
+
+                                ShowUtxoDebug("Patvirtintas", confirmed, before, debugState);
+                            }
+                        }
+                    }
                     break;
 
                 case "0":
@@ -110,14 +129,6 @@ public static class ConsoleUi
         var payment = TransactionService.Create(
             sender.PublicKey, receiver.PublicKey, amount, sequence);
 
-        if (debug)
-        {
-            Console.WriteLine("[DEBUG] Laukai: siuntejo ID | gavejo ID | suma | eiles numeris | ivestys | kilmes");
-            Console.WriteLine($"[DEBUG] Maisos ivestis: {TransactionService.GetHashInput(payment)}");
-            Console.WriteLine("[DEBUG] Ivestis paverciama UTF-8 baitais ir perduodama 1 darbo maisos funkcijai.");
-            Console.WriteLine($"[DEBUG] Gautas mokejimo ID: {payment.Id}");
-        }
-
         if (TransactionService.GetPaymentDataError(payment, balances) is not null ||
             !TransactionService.HasValidId(payment))
         {
@@ -141,11 +152,47 @@ public static class ConsoleUi
         if (prepared is null || !TransactionService.TryApply(prepared, preview))
         {
             Console.WriteLine("Mokejimas kol kas neivykdomas pagal patvirtintus balansus.");
+            if (debug)
+                Console.WriteLine($"[DEBUG] Siuntejo UTXO: {balances[sender.PublicKey].Count}, suma {balances[sender.PublicKey].Sum(utxo => utxo.Value)}. Reikia {amount}.");
             return;
         }
+
+        if (debug)
+            ShowUtxoDebug("Perziura", prepared, balances[sender.PublicKey], preview);
 
         Console.WriteLine("Galimi balansai po sio mokejimo:");
         Console.WriteLine($"{sender.Name}: {balances[sender.PublicKey].Sum(utxo => utxo.Value)} -> {preview[sender.PublicKey].Sum(utxo => utxo.Value)}");
         Console.WriteLine($"{receiver.Name}: {balances[receiver.PublicKey].Sum(utxo => utxo.Value)} -> {preview[receiver.PublicKey].Sum(utxo => utxo.Value)}");
+    }
+
+    private static void ShowUtxoDebug(
+        string status,
+        Payment payment,
+        IReadOnlyList<Utxo> senderBefore,
+        IReadOnlyDictionary<string, List<Utxo>> stateAfter)
+    {
+        Console.WriteLine($"\n[DEBUG] {status} #{payment.Sequence}: {payment.Sender} -> {payment.Receiver}, suma {payment.Amount}");
+        Console.WriteLine($"  Transakcijos ID: {payment.Id}");
+        Console.WriteLine($"  Maisos ivestis: {TransactionService.GetHashInput(payment)}");
+
+        var inputs = payment.InputIds.Select(id => senderBefore.First(utxo => utxo.Id == id)).ToArray();
+        Console.WriteLine($"  Sunaudojami UTXO ({inputs.Length}, suma {inputs.Sum(utxo => utxo.Value)}):");
+        foreach (Utxo input in inputs)
+            ShowDebugOutput("Ivestis", input);
+
+        var received = stateAfter[payment.Receiver].First(utxo => utxo.Id == $"{payment.Id}:0");
+        ShowDebugOutput("Gavejui", received);
+
+        var change = stateAfter[payment.Sender].Find(utxo => utxo.Id == $"{payment.Id}:1");
+        if (change is null)
+            Console.WriteLine("    Graza: 0");
+        else
+            ShowDebugOutput("Graza siuntejui", change);
+    }
+
+    private static void ShowDebugOutput(string label, Utxo utxo)
+    {
+        Console.WriteLine($"    {label}: {utxo.Value} | ID {utxo.Id}");
+        Console.WriteLine($"      Kilme: {string.Join(", ", utxo.OriginIds)}");
     }
 }
