@@ -46,16 +46,24 @@ public static class ConsoleUiHelper
 
     public static void ShowUsers(
         IReadOnlyList<User> users,
-        IReadOnlyDictionary<string, long> balances)
+        IReadOnlyDictionary<string, List<Utxo>> utxos,
+        bool showUtxos = false)
     {
-        Console.WriteLine($"\n{"Nr.",-5} {"Vardas",-12} {"ID",-10} {"Balansas",10}");
+        string header = $"\n{"Nr.",-5} {"Vardas",-12} {"ID",-10} {"Balansas",10}";
+        Console.WriteLine(showUtxos ? $"{header} {"UTXO",6}  UTXO vertes" : header);
 
         for (int i = 0; i < users.Count; i++)
         {
             User user = users[i];
+            var userUtxos = utxos[user.PublicKey];
+            string row = $"{i + 1,-5} {user.Name,-12} {user.PublicKey,-10} {userUtxos.Sum(utxo => utxo.Value),10}";
+            if (showUtxos)
+            {
+                string values = userUtxos.Count == 0 ? "-" : string.Join(", ", userUtxos.Select(utxo => utxo.Value));
+                row += $" {userUtxos.Count,6}  {values}";
+            }
 
-            Console.WriteLine(
-                $"{i + 1,-5} {user.Name,-12} {user.PublicKey,-10} {balances[user.PublicKey],10}");
+            Console.WriteLine(row);
         }
     }
 

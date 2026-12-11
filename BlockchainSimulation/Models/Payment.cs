@@ -7,4 +7,6 @@ public class Payment
     public string Receiver { get; set; } = string.Empty;
     public long Amount { get; set; }
     public int Sequence { get; set; }
+    public IReadOnlyList<string> InputIds { get; set; } = [];
+    public IReadOnlyList<string> OriginIds { get; set; } = [];
 }

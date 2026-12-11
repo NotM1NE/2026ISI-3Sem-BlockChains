@@ -35,7 +35,7 @@ public class BlockchainService
     public MiningResult MineNextBlock(
         List<Block> chain,
         List<Payment> pendingPayments,
-        Dictionary<string, long> balances,
+        Dictionary<string, List<Utxo>> balances,
         Random random)
     {
         if (pendingPayments.Count == 0)
@@ -58,7 +58,7 @@ public class BlockchainService
     internal List<MiningCandidate> CreateCandidates(
         IReadOnlyList<Block> chain,
         IReadOnlyList<Payment> pendingPayments,
-        Dictionary<string, long> balances,
+        Dictionary<string, List<Utxo>> balances,
     Random random)
     {
         var eligible = GetEligiblePayments(chain, pendingPayments, balances);
@@ -92,7 +92,7 @@ public class BlockchainService
     private static Payment[] GetEligiblePayments(
         IReadOnlyList<Block> chain,
         IReadOnlyList<Payment> pendingPayments,
-        IReadOnlyDictionary<string, long> balances)
+        IReadOnlyDictionary<string, List<Utxo>> balances)
     {
         var confirmed = chain.SelectMany(block => block.Transactions).ToArray();
         var confirmedIds = confirmed.Select(payment => payment.Id).ToHashSet();
@@ -119,24 +119,26 @@ public class BlockchainService
 
     private List<Payment> SelectPayments(
         IEnumerable<Payment> payments,
-        Dictionary<string, long> balances)
+        Dictionary<string, List<Utxo>> balances)
     {
-        var temporaryBalances = new Dictionary<string, long>(balances);
+        var temporaryBalances = balances.ToDictionary(entry => entry.Key, entry => entry.Value.ToList());
         var selected = new List<Payment>();
         var selectedIds = new HashSet<string>();
         var selectedSequences = new HashSet<int>();
 
         foreach (Payment payment in payments)
         {
-            if (selectedIds.Contains(payment.Id) || selectedSequences.Contains(payment.Sequence))
+            if (selectedSequences.Contains(payment.Sequence))
                 continue;
 
-            if (!TransactionService.TryApply(payment, temporaryBalances))
+            var prepared = TransactionService.Prepare(payment, temporaryBalances);
+            if (prepared is null || selectedIds.Contains(prepared.Id) ||
+                !TransactionService.TryApply(prepared, temporaryBalances))
                 continue;
 
-            selected.Add(payment);
-            selectedIds.Add(payment.Id);
-            selectedSequences.Add(payment.Sequence);
+            selected.Add(prepared);
+            selectedIds.Add(prepared.Id);
+            selectedSequences.Add(prepared.Sequence);
 
             if (selected.Count == _settings.MaxTransactionPerBlock)
                 break;
@@ -208,21 +210,25 @@ public class BlockchainService
         Block block,
         List<Block> chain,
         List<Payment> pendingPayments,
-        Dictionary<string, long> balances)
+        Dictionary<string, List<Utxo>> balances)
     {
         var confirmedBalances = ValidateBlock(block, chain, balances);
-        var includedIds = block.Transactions.Select(payment => payment.Id).ToHashSet();
+        var includedSequences = block.Transactions.Select(payment => payment.Sequence).ToHashSet();
 
         chain.Add(block);
         foreach (var entry in confirmedBalances)
-            balances[entry.Key] = entry.Value;
-        pendingPayments.RemoveAll(payment => includedIds.Contains(payment.Id));
+        {
+            var confirmedUtxos = balances[entry.Key];
+            confirmedUtxos.Clear();
+            confirmedUtxos.AddRange(entry.Value);
+        }
+        pendingPayments.RemoveAll(payment => includedSequences.Contains(payment.Sequence));
     }
 
-    private Dictionary<string, long> ValidateBlock(
+    private Dictionary<string, List<Utxo>> ValidateBlock(
         Block block,
         IReadOnlyList<Block> chain,
-        Dictionary<string, long> balances)
+        Dictionary<string, List<Utxo>> balances)
     {
         if (block.PreviousHash != chain[^1].Hash)
             throw new InvalidOperationException("Invalid previous block hash.");
@@ -233,7 +239,7 @@ public class BlockchainService
         if (block.Transactions.Count == 0 || block.Transactions.Count > _settings.MaxTransactionPerBlock)
             throw new InvalidOperationException("Invalid block payment count.");
 
-        var confirmedBalances = new Dictionary<string, long>(balances);
+        var confirmedBalances = balances.ToDictionary(entry => entry.Key, entry => entry.Value.ToList());
         var history = chain.SelectMany(previousBlock => previousBlock.Transactions).ToArray();
         var usedIds = history.Select(payment => payment.Id).ToHashSet();
         var usedSequences = history.Select(payment => payment.Sequence).ToHashSet();
@@ -249,7 +255,7 @@ public class BlockchainService
             if (!usedIds.Add(payment.Id) || !usedSequences.Add(payment.Sequence))
                 throw new InvalidOperationException("Duplicate or previously confirmed payment.");
             if (!TransactionService.TryApply(payment, confirmedBalances))
-                throw new InvalidOperationException("Insufficient funds or receiver balance overflow.");
+                throw new InvalidOperationException("Invalid UTXO inputs, origins, or amounts.");
         }
 
         if (block.TransactionRoot != MerkleTree.CalculateRoot(block.Transactions))

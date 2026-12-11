@@ -11,8 +11,9 @@ public static class ConsoleUi
     {
         var random = new Random(settings.Seed);
         var users = UserGenerator.Generate(
-            settings.DemoUserCount, random, settings.MinInitialBalance, settings.DemoMaxInitialBalance);
-        var balances = users.ToDictionary(user => user.PublicKey, user => user.InitialBalance);
+            settings.DemoUserCount, random, settings.MinInitialBalance, settings.DemoMaxInitialBalance,
+            splitInitialFunds: true);
+        var balances = users.ToDictionary(user => user.PublicKey, user => user.Utxos);
         var pendingPayments = new List<Payment>();
         var chain = new List<Block> { blockchain.CreateGenesis() };
 
@@ -34,7 +35,7 @@ public static class ConsoleUi
             switch (Console.ReadLine()?.Trim())
             {
                 case "1":
-                    ConsoleUiHelper.ShowUsers(users, balances);
+                    ConsoleUiHelper.ShowUsers(users, balances, showUtxos: true);
                     break;
 
                 case "2":
@@ -76,7 +77,7 @@ public static class ConsoleUi
 
     private static void AddPayment(
         IReadOnlyList<User> users,
-        Dictionary<string, long> balances,
+        Dictionary<string, List<Utxo>> balances,
         List<Payment> pendingPayments,
         IReadOnlyList<Block> chain,
         bool debug,
@@ -98,7 +99,7 @@ public static class ConsoleUi
             return;
         }
 
-        Console.Write($"Suma ({sender.Name} turi {balances[sender.PublicKey]}): ");
+        Console.Write($"Suma ({sender.Name} turi {balances[sender.PublicKey].Sum(utxo => utxo.Value)}): ");
 
         if (!long.TryParse(Console.ReadLine(), out long amount) || amount <= 0)
         {
@@ -111,7 +112,7 @@ public static class ConsoleUi
 
         if (debug)
         {
-            Console.WriteLine("[DEBUG] Laukai: siuntejo ID | gavejo ID | suma | eiles numeris");
+            Console.WriteLine("[DEBUG] Laukai: siuntejo ID | gavejo ID | suma | eiles numeris | ivestys | kilmes");
             Console.WriteLine($"[DEBUG] Maisos ivestis: {TransactionService.GetHashInput(payment)}");
             Console.WriteLine("[DEBUG] Ivestis paverciama UTF-8 baitais ir perduodama 1 darbo maisos funkcijai.");
             Console.WriteLine($"[DEBUG] Gautas mokejimo ID: {payment.Id}");
@@ -131,19 +132,20 @@ public static class ConsoleUi
             return;
         }
 
-        var preview = new Dictionary<string, long>(balances);
+        var preview = balances.ToDictionary(entry => entry.Key, entry => entry.Value.ToList());
 
         pendingPayments.Add(payment);
         Console.WriteLine($"\nMokejimas #{payment.Sequence} pridetas i laukianciu sarasa.");
 
-        if (!TransactionService.TryApply(payment, preview))
+        var prepared = TransactionService.Prepare(payment, preview);
+        if (prepared is null || !TransactionService.TryApply(prepared, preview))
         {
             Console.WriteLine("Mokejimas kol kas neivykdomas pagal patvirtintus balansus.");
             return;
         }
 
         Console.WriteLine("Galimi balansai po sio mokejimo:");
-        Console.WriteLine($"{sender.Name}: {balances[sender.PublicKey]} -> {preview[sender.PublicKey]}");
-        Console.WriteLine($"{receiver.Name}: {balances[receiver.PublicKey]} -> {preview[receiver.PublicKey]}");
+        Console.WriteLine($"{sender.Name}: {balances[sender.PublicKey].Sum(utxo => utxo.Value)} -> {preview[sender.PublicKey].Sum(utxo => utxo.Value)}");
+        Console.WriteLine($"{receiver.Name}: {balances[receiver.PublicKey].Sum(utxo => utxo.Value)} -> {preview[receiver.PublicKey].Sum(utxo => utxo.Value)}");
     }
 }

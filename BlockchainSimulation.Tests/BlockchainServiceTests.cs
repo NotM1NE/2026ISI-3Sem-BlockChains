@@ -43,11 +43,11 @@ public class BlockchainServiceTests
         Assert.Equal(firstResult.Block!.Hash, last.PreviousHash);
         Assert.Empty(fixture.Pool);
         Assert.Equal(MiningResult.EmptyPool, stop.StopReason);
-        Assert.Equal(new[] { first.Id, second.Id, third.Id }.Order(),
-            fixture.Chain.SelectMany(block => block.Transactions).Select(payment => payment.Id).Order());
-        Assert.Equal(10, fixture.Balances["a1"]);
-        Assert.Equal(140, fixture.Balances["b2"]);
-        Assert.Equal(150, fixture.Balances.Values.Sum());
+        Assert.Equal(new[] { first.Sequence, second.Sequence, third.Sequence }.Order(),
+            fixture.Chain.SelectMany(block => block.Transactions).Select(payment => payment.Sequence).Order());
+        Assert.Equal(10, fixture.Balances["a1"].Sum(utxo => utxo.Value));
+        Assert.Equal(140, fixture.Balances["b2"].Sum(utxo => utxo.Value));
+        Assert.Equal(150, fixture.Balances.Values.SelectMany(utxos => utxos).Sum(utxo => utxo.Value));
     }
 
     [Fact]
@@ -59,9 +59,9 @@ public class BlockchainServiceTests
 
         fixture.Accept(fixture.BuildBlock(funding, spending));
 
-        Assert.Equal(25, fixture.Balances["a1"]);
-        Assert.Equal(120, fixture.Balances["b2"]);
-        Assert.Equal(5, fixture.Balances["c3"]);
+        Assert.Equal(25, fixture.Balances["a1"].Sum(utxo => utxo.Value));
+        Assert.Equal(120, fixture.Balances["b2"].Sum(utxo => utxo.Value));
+        Assert.Equal(5, fixture.Balances["c3"].Sum(utxo => utxo.Value));
         Assert.Empty(fixture.Pool);
     }
 
@@ -90,7 +90,7 @@ public class BlockchainServiceTests
         var fixture = new Fixture();
         Payment payment = fixture.Queue("a1", "b2", 12, 1);
         Block block = fixture.BuildBlock(payment);
-        payment.Id = "not-hex";
+        Assert.Single(block.Transactions).Id = "not-hex";
 
         fixture.AssertRejected(block, "Invalid payment ID");
     }
@@ -102,17 +102,20 @@ public class BlockchainServiceTests
         Payment first = fixture.Queue("a1", "b2", 70, 1);
         Payment second = fixture.Queue("a1", "c3", 60, 2);
 
-        fixture.AssertRejected(fixture.BuildBlock(first, second), "Insufficient funds");
+        fixture.AssertRejected(fixture.BuildBlock(first, second), "Invalid UTXO inputs");
     }
 
     [Fact]
-    public void RejectsReceiverBalanceOverflow()
+    public void RejectsInputSumOverflow()
     {
         var fixture = new Fixture();
-        fixture.Balances["b2"] = long.MaxValue;
+        fixture.Balances["a1"] = [CreateUtxo("large", long.MaxValue), CreateUtxo("extra", 1)];
         Payment payment = fixture.Queue("a1", "b2", 1, 1);
+        payment.InputIds = ["large:0", "extra:0"];
+        payment.OriginIds = ["extra", "large"];
+        payment.Id = TransactionService.CalculateId(payment);
 
-        fixture.AssertRejected(fixture.BuildBlock(payment), "overflow");
+        fixture.AssertRejected(fixture.BuildBlock(payment), "Invalid UTXO inputs");
     }
 
     [Theory]
@@ -180,7 +183,7 @@ public class BlockchainServiceTests
     {
         var fixture = new Fixture();
         Payment first = fixture.Queue("a1", "b2", 20, 1);
-        Payment second = fixture.Queue("a1", "c3", 21, 2);
+        Payment second = fixture.Queue("b2", "c3", 21, 2);
         Block block = fixture.BuildBlock(first, second);
         block.Transactions.Reverse();
 
@@ -208,17 +211,17 @@ public class BlockchainServiceTests
         var fixture = new Fixture();
         Payment first = fixture.Queue("a1", "b2", 70, 1);
         Payment second = fixture.Queue("a1", "c3", 60, 2);
-        var before = fixture.Balances.ToArray();
+        var before = fixture.SnapshotUtxos();
 
         var candidates = fixture.Service.CreateCandidates(fixture.Chain, fixture.Pool, fixture.Balances, new Random(42));
 
         Assert.Equal(5, candidates.Count);
         Assert.All(candidates, candidate => Assert.Equal(fixture.Chain[0].Hash, candidate.Block.PreviousHash));
         Assert.All(candidates, candidate => Assert.Single(candidate.Block.Transactions));
-        Assert.Contains(candidates, candidate => candidate.Block.Transactions.Contains(first));
-        Assert.Contains(candidates, candidate => candidate.Block.Transactions.Contains(second));
+        Assert.Contains(candidates, candidate => candidate.Block.Transactions.Any(payment => payment.Sequence == first.Sequence));
+        Assert.Contains(candidates, candidate => candidate.Block.Transactions.Any(payment => payment.Sequence == second.Sequence));
         Assert.Single(fixture.Chain);
-        Assert.Equal(before, fixture.Balances.ToArray());
+        Assert.Equal(before, fixture.SnapshotUtxos());
         Assert.Equal(new[] { first, second }, fixture.Pool);
 
         foreach (MiningCandidate candidate in candidates)
@@ -228,7 +231,7 @@ public class BlockchainServiceTests
         Assert.Same(winner, candidates[result.WinnerNumber!.Value - 1].Block);
         Assert.Equal(candidates.Sum(candidate => candidate.Attempts), result.Attempts);
         Assert.Single(fixture.Chain);
-        Assert.Equal(before, fixture.Balances.ToArray());
+        Assert.Equal(before, fixture.SnapshotUtxos());
         Assert.Equal(new[] { first, second }, fixture.Pool);
 
         fixture.Accept(winner);
@@ -236,9 +239,9 @@ public class BlockchainServiceTests
         Payment included = Assert.Single(winner.Transactions);
         Payment remaining = Assert.Single(fixture.Pool);
         Assert.NotSame(included, remaining);
-        Assert.Equal(100 - included.Amount, fixture.Balances["a1"]);
-        Assert.Equal(included.Receiver == "b2" ? 50 + included.Amount : 50, fixture.Balances["b2"]);
-        Assert.Equal(included.Receiver == "c3" ? included.Amount : 0, fixture.Balances["c3"]);
+        Assert.Equal(100 - included.Amount, fixture.Balances["a1"].Sum(utxo => utxo.Value));
+        Assert.Equal(included.Receiver == "b2" ? 50 + included.Amount : 50, fixture.Balances["b2"].Sum(utxo => utxo.Value));
+        Assert.Equal(included.Receiver == "c3" ? included.Amount : 0, fixture.Balances["c3"].Sum(utxo => utxo.Value));
         Assert.Equal(2, fixture.Chain.Count);
     }
 
@@ -247,7 +250,7 @@ public class BlockchainServiceTests
     {
         var fixture = new Fixture(difficulty: 64, initialAttempts: 1, maxAttempts: 12);
         Payment payment = fixture.Queue("a1", "b2", 25, 1);
-        var before = fixture.Balances.ToArray();
+        var before = fixture.SnapshotUtxos();
         var candidates = fixture.Service.CreateCandidates(fixture.Chain, fixture.Pool, fixture.Balances, new Random(42));
         foreach (MiningCandidate candidate in candidates)
             candidate.Block.Timestamp = 123;
@@ -263,7 +266,7 @@ public class BlockchainServiceTests
         Assert.All(candidates, candidate => Assert.Equal(64, candidate.Block.Difficulty));
         Assert.Single(fixture.Chain);
         Assert.Same(payment, Assert.Single(fixture.Pool));
-        Assert.Equal(before, fixture.Balances.ToArray());
+        Assert.Equal(before, fixture.SnapshotUtxos());
     }
 
     [Fact]
@@ -276,19 +279,50 @@ public class BlockchainServiceTests
         Assert.Equal(MiningResult.NoExecutablePayments, stop.StopReason);
         Assert.Same(payment, Assert.Single(fixture.Pool));
         Assert.Single(fixture.Chain);
-        Assert.Equal(100, fixture.Balances["a1"]);
+        Assert.Equal(100, fixture.Balances["a1"].Sum(utxo => utxo.Value));
     }
+
+    [Fact]
+    public void PreservesOriginsFromMultipleInputsAndRejectsSpendingTheSameInputsAgain()
+    {
+        var fixture = new Fixture();
+        var sender = fixture.Balances["a1"];
+        sender.Clear();
+        sender.AddRange([CreateUtxo("first", 20), CreateUtxo("second", 50)]);
+        Payment payment = fixture.Queue("a1", "c3", 60, 1);
+        Block block = fixture.BuildBlock(payment);
+        Payment included = Assert.Single(block.Transactions);
+        Assert.Equal(new[] { "first:0", "second:0" }, included.InputIds);
+
+        fixture.Accept(block);
+
+        var received = Assert.Single(fixture.Balances["c3"]);
+        var change = Assert.Single(sender);
+        Assert.Equal(60, received.Value);
+        Assert.Equal(10, change.Value);
+        Assert.Equal(new[] { "first", "second" }, received.OriginIds);
+        Assert.Equal(received.OriginIds, change.OriginIds);
+        Assert.NotEqual(received.Id, change.Id);
+        Assert.False(TransactionService.TryApply(included, fixture.Balances));
+    }
+
+    private static Utxo CreateUtxo(string origin, long value) => new()
+    {
+        Id = $"{origin}:0",
+        Value = value,
+        OriginIds = [origin]
+    };
 
     private class Fixture
     {
         public BlockchainService Service { get; }
         public List<Block> Chain { get; }
         public List<Payment> Pool { get; } = [];
-        public Dictionary<string, long> Balances { get; } = new()
+        public Dictionary<string, List<Utxo>> Balances { get; } = new()
         {
-            ["a1"] = 100,
-            ["b2"] = 50,
-            ["c3"] = 0
+            ["a1"] = [CreateUtxo("a1", 100)],
+            ["b2"] = [CreateUtxo("b2", 50)],
+            ["c3"] = []
         };
 
         public Fixture(int blockSize = 100, int difficulty = 1, int initialAttempts = 32, int maxAttempts = 10000)
@@ -311,15 +345,31 @@ public class BlockchainServiceTests
             return payment;
         }
 
+        public (string Owner, Utxo Utxo)[] SnapshotUtxos()
+        {
+            return Balances.SelectMany(entry => entry.Value.Select(utxo => (entry.Key, utxo))).ToArray();
+        }
+
         public Block BuildBlock(params Payment[] payments)
         {
+            var preview = Balances.ToDictionary(entry => entry.Key, entry => entry.Value.ToList());
+            var transactions = new List<Payment>();
+            foreach (var request in payments)
+            {
+                var payment = request.InputIds.Count > 0
+                    ? request
+                    : TransactionService.Prepare(request, preview) ?? request;
+                transactions.Add(payment);
+                TransactionService.TryApply(payment, preview);
+            }
+
             var block = new Block
             {
                 PreviousHash = Chain[^1].Hash,
                 Timestamp = 123,
                 Difficulty = 1,
-                Transactions = payments.ToList(),
-                TransactionRoot = MerkleTree.CalculateRoot(payments)
+                Transactions = transactions,
+                TransactionRoot = MerkleTree.CalculateRoot(transactions)
             };
             for (int nonce = 0; nonce < 10000; nonce++)
             {
@@ -339,14 +389,14 @@ public class BlockchainServiceTests
 
         public void AssertRejected(Block block, string reason)
         {
-            var before = Balances.ToArray();
+            var before = SnapshotUtxos();
             var poolBefore = Pool.ToArray();
             var chainBefore = Chain.ToArray();
 
             var error = Assert.Throws<InvalidOperationException>(() => Accept(block));
 
             Assert.Contains(reason, error.Message);
-            Assert.Equal(before, Balances.ToArray());
+            Assert.Equal(before, SnapshotUtxos());
             Assert.Equal(poolBefore, Pool.ToArray());
             Assert.Equal(chainBefore, Chain.ToArray());
         }

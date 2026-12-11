@@ -25,8 +25,8 @@ public class SimulationService
         var timer = Stopwatch.StartNew();
         var random = new Random(_settings.Seed);
         var users = UserGenerator.Generate(_settings.UserCount, random, _settings.MinInitialBalance, _settings.MaxInitialBalance);
-        var balances = users.ToDictionary(user => user.PublicKey, user => user.InitialBalance);
-        long initialFunds = balances.Values.Sum();
+        var balances = users.ToDictionary(user => user.PublicKey, user => user.Utxos);
+        long initialFunds = balances.Values.SelectMany(utxos => utxos).Sum(utxo => utxo.Value);
 
         var generatedPayments = TransactionService.Generate(users, _settings.PaymentCount, _settings.MaxPaymentAmount, random);
         var rejectedPayments = new List<PendingPaymentReport>();
@@ -44,8 +44,8 @@ public class SimulationService
         int generated = generatedPayments.Count;
         int included = chain.Sum(block => block.Transactions.Count);
         int rejected = rejectedPayments.Count;
-        long finalFunds = balances.Values.Sum();
-        if (initialFunds != finalFunds || balances.Values.Any(balance => balance < 0))
+        long finalFunds = balances.Values.SelectMany(utxos => utxos).Sum(utxo => utxo.Value);
+        if (initialFunds != finalFunds || balances.Values.SelectMany(utxos => utxos).Any(utxo => utxo.Value <= 0))
             throw new InvalidOperationException("The simulation produced inconsistent balances.");
 
         if (included + rejected + pendingPayments.Count != generated)
@@ -54,7 +54,7 @@ public class SimulationService
         var remaining = pendingPayments.Select(payment => new PendingPaymentReport
         {
             Payment = payment,
-            Reason = balances[payment.Sender] < payment.Amount
+            Reason = balances[payment.Sender].Sum(utxo => utxo.Value) < payment.Amount
                 ? "Nepakanka lesu."
                 : ConsoleUiHelper.GetStopMessage(result.StopReason)
         });
@@ -78,7 +78,7 @@ public class SimulationService
 
     private static List<Payment> CreatePaymentPool(
         IReadOnlyList<Payment> generatedPayments,
-        IReadOnlyDictionary<string, long> balances,
+        IReadOnlyDictionary<string, List<Utxo>> balances,
         List<PendingPaymentReport> rejectedPayments)
     {
         var pendingPayments = new List<Payment>(generatedPayments.Count);
@@ -121,7 +121,7 @@ public class SimulationService
     private MiningResult MineBlocks(
         List<Block> chain,
         List<Payment> pendingPayments,
-        Dictionary<string, long> balances,
+        Dictionary<string, List<Utxo>> balances,
         Random random)
     {
         while (true)
