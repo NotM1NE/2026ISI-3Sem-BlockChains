@@ -46,8 +46,13 @@ def main():
             if expected is None:
                 if result.returncode == 0:
                     raise AssertionError(f"Invalid leaf list was accepted: {txids}")
-            elif result.returncode or result.stdout.strip() != expected:
-                raise AssertionError(f"Unexpected result: {result.stdout} {result.stderr}")
+            else:
+                lines = result.stdout.strip().splitlines()
+                last_line = lines[-1] if lines else ""
+                actual = last_line.removeprefix("Markle hash: ").strip()
+
+                if result.returncode != 0 or actual != expected:
+                    raise AssertionError(f"Unexpected result: {result.stdout} {result.stderr}")
 
         for count in (1, 2, 3, 5):
             txids = (historical + [extra])[:count]

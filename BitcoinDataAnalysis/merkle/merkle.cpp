@@ -31,8 +31,8 @@ hash_digest decode_txid(const string &hex)
         unsigned value = 0;
 
         // DEBUG
-        cout << "pair.data: " << pair.data() << " ";
-        cout << "pair.size: " << pair.size() << endl;
+        // cout << "pair.data: " << pair.data() << " ";
+        // cout << "pair.size: " << pair.size() << endl;
 
         const char *start = pair.data();
         const char *end = start + 2;
@@ -44,8 +44,8 @@ hash_digest decode_txid(const string &hex)
 
         bytes[i] = static_cast<std::uint8_t>(value);
 
-        cout << "Byte result: " << std::hex << value << std::dec << endl;
-        cout << "-----------" << endl;
+        // cout << "Byte result: " << std::hex << value << std::dec << endl;
+        // cout << "-----------" << endl;
     }
 
     // convert tranactionId from display order to bitcoins byte order for merkle
