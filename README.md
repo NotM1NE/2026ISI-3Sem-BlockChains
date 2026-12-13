@@ -1,75 +1,68 @@
 # 3 darbas – Bitcoin duomenų analizė
 
-Komandos vykdomos iš `BitcoinDataAnalysis` katalogo, jei prie komandos nenurodyta repozitorijos šaknis. Ankstesnių darbų istorija saugoma atskirose šakose.
-
-## 1 užduoties dalis. Merkle medis su Libbitcoin
-
-[C++ programa](BitcoinDataAnalysis/merkle/merkle.cpp) naudoja tikslų [Libbitcoin-system commit `f69c36949283811e53df4ae84aef4502b316d3d8`](https://github.com/libbitcoin/libbitcoin-system/tree/f69c36949283811e53df4ae84aef4502b316d3d8) ir jo C++20 API `bitcoin_hash(left, right)`. API iš dviejų 32 baitų reikšmių skaičiuoja dvigubą SHA-256. Aukštesniems lygiams išlaikoma vidinė baitų tvarka. Rodomi HEX txid dekoduojami ir apverčiami į vidinę tvarką, o galutinė šaknis apverčiama į RPC rodymo tvarką. Inputas perduodamas bloko tvarka, įskaitant coinbase. Neporinis mazgas dubliuojamas, vienas lapas jau yra šaknis, tuščias ar netaisyklingas failas atmetamas.
-
-Kompiliuota su „MSYS2 UCRT64“ **GCC 15.2.0**. Libbitcoin `version.hpp` sugeneruotas su **CMake 4.3.1** ir „Visual Studio 2026“ MSVC 19.51. Įrankiai turi būti komandų kelyje. Programai pakanka Libbitcoin antraštėse įgyvendinto porų maišos API.
+## 1. C++ Merkle programa
 
 ```powershell
-$libbitcoin = Join-Path $PWD 'work/libbitcoin-system'
-$build = Join-Path $PWD 'work/libbitcoin-build'
-$exe = Join-Path $PWD 'work/merkle.exe'
-New-Item work -ItemType Directory -Force | Out-Null
-git clone https://github.com/libbitcoin/libbitcoin-system.git $libbitcoin
-git -C $libbitcoin checkout f69c36949283811e53df4ae84aef4502b316d3d8
-cmake -S "$libbitcoin/builds/cmake" -B $build -G 'Visual Studio 18 2026' -A x64 -Dwith-tests=OFF -DBUILD_SHARED_LIBS=OFF
-g++ -std=c++20 -O2 -Wall -Wextra "-I$libbitcoin/include" "-I$build/include" .\merkle\merkle.cpp -o $exe
-& $exe .\fixtures\block100000-txids.txt
-& $exe .\evidence\regtest-txids.txt
-py -3.14 test_merkle.py $exe
+cd BitcoinDataAnalysis
+g++ -std=c++20 -O2 -static -I.\work\libbitcoin-system\include -I.\work\libbitcoin-build\include .\merkle\merkle.cpp -o .\main.exe
+.\main.exe .\fixtures\block100000-txids.txt
+.\main.exe .\evidence\regtest-txids.txt
 ```
 
-Abu įėjimus galima patikrinti ir atskiru antro darbo demonstraciniu režimu. Iš repozitorijos šaknies:
+## 2. RegtestTxidGenerator
 
 ```powershell
-dotnet run --project BlockchainSimulation -c Release -- --bitcoin-merkle BitcoinDataAnalysis/fixtures/block100000-txids.txt
-dotnet run --project BlockchainSimulation -c Release -- --bitcoin-merkle BitcoinDataAnalysis/evidence/regtest-txids.txt
+dotnet run --project .\RegtestTxidGenerator -- .\work\bitcoin-core\bin
 ```
 
-| Vektorius | Libbitcoin, C# ir šaltinio antraštė |
-| --- | --- |
-| Mainnet blokas 100 000 | `f3e94742aca4b5ef85488dc37c06c3282295ffec960994b2c0d5ac2a25a95766` |
-| Vietinis regtest blokas 102 | `22ece7f2fb479935063c7ab736be016e88e029743f278b69a31a6fcf2b2c73c4` |
-
-Mainnet 100 000 txid gauti iš užduoties vektoriaus. Per [viešą Bitcoin RPC](https://bitcoin.publicnode.com/) iškviesti getblockhash ir abu getblockheader variantai. Išsaugotas [RPC atsakymas](BitcoinDataAnalysis/fixtures/block100000-rpc.json) sutapo su [Blockstream Esplora antrašte](https://blockstream.info/block/000000000003ba27aa200b1cecaad478d2b00432346c3f1f3986da1afd33e506) ir abiem Merkle programomis. Regtest šaknis tikrinta per vietinį Bitcoin Core RPC.
-
-**Patikra.** Praėjo 11 Merkle atvejų, įskaitant istorinį ir išsaugotą vietinį regtest vektorių. Skaičiavimą ir patikrą padėjo parengti „OpenAI Codex“.
-
-## 2 užduoties dalis. Vietinis Bitcoin Core ir vienas mokėjimas
-
-Patikrinta 2026-12-10 „Windows x64“ aplinkoje, naudojant `bitcoind` ir `bitcoin-cli` **30.2.0**, „Python“ **3.14.3**, „GnuPG“ iš „Git for Windows“ ir „PowerShell“. [Oficialaus Windows archyvo](https://bitcoincore.org/bin/bitcoin-core-30.2/) SHA-256 suma sutapo su pasirašytu `SHA256SUMS`. Su [Bitcoin Core Guix statytojų raktais](https://github.com/bitcoin-core/guix.sigs/tree/15aa366609653998c5254acc697cf04c373ed8c5/builder-keys) patikrinti aštuoni galiojantys parašai. Archyvas ir parašų duomenys nurodyti [core-verification.json](BitcoinDataAnalysis/evidence/core-verification.json); atsisiuntimo patikros eiga naudojama iš [Bitcoin Core dokumentacijos](https://bitcoincore.org/en/download/).
-
-Komandos iš `BitcoinDataAnalysis` katalogo. `$bin` pakeisk į patikrinto ir išskleisto Bitcoin Core archyvo `bin` katalogą. `node-data` turi būti naujas, jei nori atkurti visą laboratoriją nuo nulio. Programos naudoja tik standartinę Python biblioteką, o RPC kviečia per oficialų `bitcoin-cli`. Taip mazgas ir Python naudoja tą patį tinklą, katalogą bei vietinį autentifikavimą.
+## 3. Python testas
 
 ```powershell
-$bin = 'C:\kelias\iki\bitcoin-30.2\bin'
-py -3.14 -m venv --without-pip .venv
-$python = '.\.venv\Scripts\python.exe'
-& $python regtest_lab.py --bitcoind "$bin\bitcoind.exe" --bitcoin-cli "$bin\bitcoin-cli.exe" --datadir .\node-data --evidence .\local-evidence
+python .\test_merkle.py .\main.exe
 ```
 
-Scenarijus paleidžia `regtest` mazgą, kurio RPC pasiekiamas tik iš šio kompiuterio, ir išsaugo `getblockchaininfo`, `getnetworkinfo` bei `getconnectioncount`. Sukuriamos dvi piniginės, sugeneruojamas pirmas 101 blokas ir iš mokėtojo nusiunčiamas 1 regtest BTC. Gavėjo būsena įrašoma prieš ir po naujo bloko. Esamai laboratorijai analizuoti naudok jos duomenų katalogą bei išsaugotus rezultatus.
+Testas naudoja išsaugotą 102-o bloko pavyzdį. Naujam bandymui naudok atskirą `txid` failą.
 
-| Stebėjimas | Atlikto bandymo rezultatas |
-| --- | --- |
-| Naujas mazgas | `regtest`, 0 blokų, 0 ryšių |
-| MIF po 101 bloko | 50 BTC galima išleisti, 5 000 BTC dar nesubrendę |
-| Mokėjimas prieš bloką | 0 patvirtinimų, mempool yra 1 mokėjimas |
-| Mokėjimas po bloko | 1 patvirtinimas, mempool tuščias |
-| Blokas | Aukštis 102, coinbase ir mūsų mokėjimas |
+## 4. BlockchainSimulation (C#)
 
-Mokėjimas `5fc0535f4e6de1ff88f917ba28a3d4a3e5dc98915952fe27cc7fbd4aba45785d` pateko į bloką `34fb8f5ad53e686d5506e1770700b41708c427860b1291d8f0d8cfd969bef104`. [Laboratorijos įrodymai](BitcoinDataAnalysis/evidence/lab.json) gauti 2026-12-10 12:37 Vilniaus laiku (JSON laikas pateiktas UTC). Vietinė mazgo būsena ir darbo piniginės lieka `node-data/`.
+Iš `BitcoinDataAnalysis` katalogo.
 
-### Greita demonstracija šioje darbo kopijoje
+```powershell
+# Įprasta simuliacija su savo maiša
+dotnet run --project ..\BlockchainSimulation -- --simulate
 
-Šiame kompiuteryje patikrinti vykdomieji failai jau yra ignoruojamame `work/bitcoin-core/bin/`, o sustabdyta 102 blokų laboratorijos būsena – `node-data/`. Atnaujinti tą pačią būseną galima viename terminale paleidus:
+# Bitcoin Merkle šaknis su dvigubu SHA-256
+dotnet run --project ..\BlockchainSimulation -- --bitcoin-merkle .\fixtures\block100000-txids.txt
+dotnet run --project ..\BlockchainSimulation -- --bitcoin-merkle .\evidence\regtest-txids.txt
+```
+
+## Duomenų failai
+
+- [`fixtures/block100000-txids.txt`](BitcoinDataAnalysis/fixtures/block100000-txids.txt) – keturi Bitcoin mainnet bloko Nr. 100 000 transakcijų ID bloko eilės tvarka. Tai C++ programos įvestis.
+- [`fixtures/block100000-rpc.json`](BitcoinDataAnalysis/fixtures/block100000-rpc.json) – išsaugoti to paties bloko RPC duomenys: bloko hash, antraštės laukai, Merkle šaknis (`merkleroot`) ir visa 80 baitų antraštė hex formatu (`raw_header`). Su `merkleroot` palyginam C++ rezultatą.
+- [`evidence/regtest-txids.txt`](BitcoinDataAnalysis/evidence/regtest-txids.txt) – du išsaugoto 102-o `regtest` bloko `txid` – `coinbase` ir 1 BTC mokėjimas. Šį failą skaito Python Merkle testas.
+- [`evidence/regtest-111-txids.txt`](BitcoinDataAnalysis/evidence/regtest-111-txids.txt) – atskiras C# demonstracijos vektorius. Jo Merkle šaknis yra `34e0595830e8b1dcebe50154ad56c3c0205b390f4f4503657c6c2a10811ce3b1`.
+
+## 5. v0.2 – mokėjimas prieš ir po patvirtinimo
+
+Iš `BitcoinDataAnalysis` katalogo. `work/bitcoin-core/bin` turi būti patikrintas oficialus Bitcoin Core 30.2 Windows leidimas. Archyvo SHA-256 ir parašų patikrą žr. [`core-verification.json`](BitcoinDataAnalysis/evidence/core-verification.json).
 
 ```powershell
 $bin = (Resolve-Path .\work\bitcoin-core\bin).Path
-& "$bin\bitcoind.exe" -regtest -datadir="$((Resolve-Path .\node-data).Path)" -server=1 -listen=0 -connect=0 -dnsseed=0 -rpcbind=127.0.0.1
+$run = Get-Date -Format yyyyMMdd-HHmmss
+$data = ".\work\node-data-$run"
+$results = ".\work\local-evidence-$run"
+python .\regtest_lab.py --bitcoind "$bin\bitcoind.exe" --bitcoin-cli "$bin\bitcoin-cli.exe" --datadir $data --evidence $results
 ```
 
-Atkurto mazgo būseną gali patikrinti per `bitcoin-cli -regtest -datadir=./node-data getblockchaininfo`. Baigęs stabdyk šį mazgą komanda `bitcoin-cli -regtest -datadir=./node-data stop`. Naujam mokėjimui rinkis kitą duomenų katalogą.
+Scenarijus naujame `regtest` mazge sukuria `MIF` ir `student` pinigines, iškasa 101 bloką ir išsiunčia 1 BTC. Išvestyje `before` turi rodyti 0 patvirtinimų ir `in_mempool: true`, o `after` – 1 patvirtinimą ir `in_mempool: false`. Mokėjimas patenka į bloką Nr. 102.
+
+- `$results\lab.json` – pradinė mazgo būsena, balansai po 101 bloko, mokėjimo būsena prieš ir po kasimo, bloko hash ir neapdorota transakcija.
+- `$results\prevouts.json` – prieš mokėjimą užfiksuotos neišleistos `MIF` išvestys. Jų vertės reikalingos `v0.3` mokesčiui apskaičiuoti.
+- [`evidence/regtest-txids.txt`](BitcoinDataAnalysis/evidence/regtest-txids.txt) ir [`evidence/lab.json`](BitcoinDataAnalysis/evidence/lab.json) yra to paties išsaugoto bandymo duomenys. Naujo bandymo ID gali skirtis.
+
+Baigęs sustabdyk šį mazgą. Jei iškart tęsi `v0.3` analizę, naudok tuos pačius `$data` ir `$results` katalogus.
+
+```powershell
+& "$bin\bitcoin-cli.exe" -regtest "-datadir=$((Resolve-Path $data).Path)" stop
+```

@@ -5,6 +5,8 @@ namespace BlockchainSimulation.Helpers;
 
 internal static class MerkleTree
 {
+    internal delegate void HashPair(byte[] children, Span<byte> destination);
+
     internal static string CalculateRoot(IReadOnlyList<Payment> payments)
     {
         if (payments.Count == 0)
@@ -23,8 +25,14 @@ internal static class MerkleTree
             }
         }
 
+        return Convert.ToHexString(Reduce(level, Hashing.ComputeBytes));
+    }
+
+    internal static Span<byte> Reduce(byte[] level, HashPair hashPair)
+    {
+        int count = level.Length / Hashing.DigestBytes;
         if (count == 1)
-            return Convert.ToHexString(level);
+            return Node(level, 0);
 
         var children = new byte[2 * Hashing.DigestBytes];
         while (count > 1)
@@ -44,14 +52,14 @@ internal static class MerkleTree
                 right.CopyTo(children.AsSpan(Hashing.DigestBytes));
 
                 // The parent can reuse space in the level once both children have been copied.
-                Hashing.ComputeBytes(children, Node(level, parent));
+                hashPair(children, Node(level, parent));
                 parent++;
             }
 
             count = parent;
         }
 
-        return Convert.ToHexString(Node(level, 0));
+        return Node(level, 0);
     }
 
     private static Span<byte> Node(byte[] level, int index)
