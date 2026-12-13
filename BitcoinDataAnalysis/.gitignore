@@ -14,3 +14,5 @@ wallets/
 
 /local-evidence/
 /work/
+regtest-json/
+regtest-block-*-rpc.json

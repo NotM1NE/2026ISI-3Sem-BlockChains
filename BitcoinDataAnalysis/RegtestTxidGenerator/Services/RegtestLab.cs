@@ -50,7 +50,8 @@ internal sealed class RegtestLab(BitcoinCoreNode node, RegtestSettings settings)
             raw_header = rawHeader
         };
 
-        string output = Path.GetFullPath($"regtest-block-{block.Height}-{block.Hash[..12]}-rpc.json");
+        var exportDirectory = Directory.CreateDirectory("regtest-json");
+        string output = Path.Combine(exportDirectory.FullName, $"regtest-block-{block.Height}-{block.Hash[..12]}-rpc.json");
         string json = JsonSerializer.Serialize(report, ReportFormat);
         await File.WriteAllTextAsync(output, json + Environment.NewLine);
         return output;
