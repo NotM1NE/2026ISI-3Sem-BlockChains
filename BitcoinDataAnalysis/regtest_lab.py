@@ -64,7 +64,7 @@ def wallet_status(rpc, txid):
 def main():
     parser = command_parser(__doc__)
     parser.add_argument("--bitcoind", default="bitcoind")
-    parser.add_argument("--evidence", default="evidence", type=Path)
+    parser.add_argument("--evidence", default=Path("local-evidence"), type=Path)
     args = parser.parse_args()
     rpc, initial_chain = start_or_connect(args)
     if initial_chain["blocks"] != 0:
