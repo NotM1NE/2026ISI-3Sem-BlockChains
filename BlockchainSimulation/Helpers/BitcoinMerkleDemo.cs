@@ -26,39 +26,29 @@ internal static class BitcoinMerkleDemo
 
     private static string CalculateRoot(IEnumerable<string> txids)
     {
-        var level = new List<byte[]>();
+        var level = new List<byte>();
         foreach (string txid in txids)
         {
-            if (txid.Length != 64)
+            if (txid.Length != Hashing.DigestBytes * 2)
                 throw new FormatException("Each txid must contain exactly 64 hexadecimal characters.");
 
             byte[] id = Convert.FromHexString(txid);
             Array.Reverse(id);
-            level.Add(id);
+            level.AddRange(id);
         }
 
         if (level.Count == 0)
             throw new FormatException("A Bitcoin block requires at least one transaction.");
 
-        var children = new byte[64];
-        while (level.Count > 1)
-        {
-            var parents = new List<byte[]>();
-            for (int index = 0; index < level.Count; index += 2)
-            {
-                byte[] left = level[index];
-                byte[] right = index + 1 < level.Count ? level[index + 1] : left;
-
-                left.CopyTo(children, 0);
-                right.CopyTo(children, 32);
-                parents.Add(SHA256.HashData(SHA256.HashData(children)));
-            }
-
-            level = parents;
-        }
-
-        byte[] root = level[0];
-        Array.Reverse(root);
+        Span<byte> root = MerkleTree.Reduce(level.ToArray(), HashPair);
+        root.Reverse();
         return Convert.ToHexStringLower(root);
+    }
+
+    private static void HashPair(byte[] children, Span<byte> destination)
+    {
+        Span<byte> firstHash = stackalloc byte[Hashing.DigestBytes];
+        SHA256.HashData(children, firstHash);
+        SHA256.HashData(firstHash, destination);
     }
 }
