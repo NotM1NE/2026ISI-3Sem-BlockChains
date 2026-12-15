@@ -7,18 +7,33 @@ namespace RegtestTxidGenerator.Services;
 
 internal sealed class RegtestLab(BitcoinCoreNode node, RegtestSettings settings)
 {
-    private static readonly JsonSerializerOptions ReportFormat = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions ReportFormat = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+    };
 
     internal async Task<RegtestPayment> PrepareAsync()
     {
-        await node.CallAsync("-rpcwait", "-rpcwaittimeout=15", "createwallet", "miner");
+        var initialNode = new
+        {
+            ObservedAt = DateTimeOffset.UtcNow,
+            Chain = await ReadJsonAsync("-rpcwait", "-rpcwaittimeout=15", "getblockchaininfo"),
+            Network = await ReadJsonAsync("getnetworkinfo"),
+            Connections = await ReadJsonAsync("getconnectioncount")
+        };
+
+        await node.CallAsync("createwallet", "MIF");
         await node.CallAsync("createwallet", "student");
-        string miner = await node.CallAsync("-rpcwallet=miner", "getnewaddress");
-        string recipient = await node.CallAsync("-rpcwallet=student", "getnewaddress");
+        string miner = await node.CallAsync("-rpcwallet=MIF", "getnewaddress", "mining", "bech32");
+        string recipient = await node.CallAsync("-rpcwallet=student", "getnewaddress", "payment", "bech32");
 
         // Mine enough blocks for the first coinbase reward to mature.
         await node.CallAsync("generatetoaddress", FormatHeight(settings.BlocksBeforePayment), miner);
-        string paymentId = await node.CallAsync("-rpcwallet=miner", "-named", "sendtoaddress",
+        var minerBalances = await ReadJsonAsync("-rpcwallet=MIF", "getbalances");
+        var prevouts = await ReadJsonAsync("-rpcwallet=MIF", "listunspent");
+
+        string paymentId = await node.CallAsync("-rpcwallet=MIF", "-named", "sendtoaddress",
             $"address={recipient}",
             FormattableString.Invariant($"amount={settings.PaymentAmountBtc}"),
             FormattableString.Invariant($"fee_rate={settings.FeeRateSatPerVByte}"));
@@ -26,17 +41,42 @@ internal sealed class RegtestLab(BitcoinCoreNode node, RegtestSettings settings)
         if (before.Confirmations != 0 || !before.InMempool)
             throw new InvalidOperationException("The test payment must be in the mempool with zero confirmations before mining.");
 
-        await node.CallAsync("generatetoaddress", "1", miner);
+        var minedBlocks = await ReadJsonAsync("generatetoaddress", "1", miner);
+        string blockHash = minedBlocks[0].GetString()
+            ?? throw new InvalidOperationException("Bitcoin Core did not return the mined block hash.");
 
         var after = await ReadPaymentStatusAsync(paymentId);
         if (after.Confirmations != 1 || after.InMempool)
             throw new InvalidOperationException("The test payment must have one confirmation and be out of the mempool after mining.");
 
-        var block = await ReadBlockAsync(await node.CallAsync("getbestblockhash"));
+        var block = await ReadBlockAsync(blockHash);
         if (block.TransactionIds.Count != 2 || block.TransactionIds[1] != paymentId)
             throw new InvalidOperationException("The block must contain the mining reward and the test payment.");
 
-        return new RegtestPayment(block, paymentId, before, after);
+        string rawPayment = await node.CallAsync("getrawtransaction", paymentId, "false", blockHash);
+        var decodedPayment = await ReadJsonAsync("decoderawtransaction", rawPayment);
+
+        var report = new
+        {
+            InitialNode = initialNode,
+            BlocksBeforePayment = settings.BlocksBeforePayment,
+            MinerBalances = minerBalances,
+            Recipient = recipient,
+            Txid = paymentId,
+            Blockhash = blockHash,
+            Height = block.Height,
+            Before = before,
+            After = after,
+            RawPayment = rawPayment,
+            DecodedPayment = decodedPayment
+        };
+
+        var directory = Directory.CreateDirectory(Path.Combine("regtest-json", blockHash));
+        string reportPath = Path.Combine(directory.FullName, "lab.json");
+        await WriteJsonAsync(Path.Combine(directory.FullName, "prevouts.json"), prevouts);
+        await WriteJsonAsync(reportPath, report);
+
+        return new RegtestPayment(block, paymentId, before, after, reportPath);
     }
 
     private async Task<PaymentStatus> ReadPaymentStatusAsync(string paymentId)
@@ -46,7 +86,9 @@ internal sealed class RegtestLab(BitcoinCoreNode node, RegtestSettings settings)
         int confirmations = transaction.RootElement.GetProperty("confirmations").GetInt32();
         bool inMempool = mempool.RootElement.EnumerateArray().Any(txid => txid.GetString() == paymentId);
 
-        return new PaymentStatus(confirmations, inMempool);
+        int mempoolCount = mempool.RootElement.GetArrayLength();
+
+        return new PaymentStatus(confirmations, inMempool, mempoolCount);
     }
 
     internal async Task<RegtestBlock> GetBlockAsync(int height)
@@ -69,15 +111,14 @@ internal sealed class RegtestLab(BitcoinCoreNode node, RegtestSettings settings)
             payment = block.Hash == payment.Block.Hash ? new
             {
                 txid = payment.TransactionId,
-                before = new { confirmations = payment.Before.Confirmations, in_mempool = payment.Before.InMempool },
-                after = new { confirmations = payment.After.Confirmations, in_mempool = payment.After.InMempool }
+                before = payment.Before,
+                after = payment.After
             } : null
         };
 
         var exportDirectory = Directory.CreateDirectory("regtest-json");
         string output = Path.Combine(exportDirectory.FullName, $"regtest-block-{block.Height}-{block.Hash[..12]}-rpc.json");
-        string json = JsonSerializer.Serialize(report, ReportFormat);
-        await File.WriteAllTextAsync(output, json + Environment.NewLine);
+        await WriteJsonAsync(output, report);
         return output;
     }
 
@@ -91,6 +132,18 @@ internal sealed class RegtestLab(BitcoinCoreNode node, RegtestSettings settings)
             ?? throw new InvalidOperationException("Bitcoin Core did not return a Merkle root.");
 
         return new RegtestBlock(block.GetProperty("height").GetInt32(), hash, merkleRoot, transactionIds);
+    }
+
+    private async Task<JsonElement> ReadJsonAsync(params string[] arguments)
+    {
+        string json = await node.CallAsync(arguments);
+        return JsonSerializer.Deserialize<JsonElement>(json);
+    }
+
+    private static Task WriteJsonAsync<T>(string path, T report)
+    {
+        string json = JsonSerializer.Serialize(report, ReportFormat);
+        return File.WriteAllTextAsync(path, json + Environment.NewLine);
     }
 
     private static string FormatHeight(int height) => height.ToString(CultureInfo.InvariantCulture);

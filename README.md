@@ -43,25 +43,18 @@ dotnet run --project ..\BlockchainSimulation -- --bitcoin-merkle .\evidence\regt
 
 ## 5. v0.2 – mokėjimas prieš ir po patvirtinimo
 
-Iš `BitcoinDataAnalysis` katalogo. `work/bitcoin-core/bin` turi būti patikrintas oficialus Bitcoin Core 30.2 Windows leidimas.
+Iš `BitcoinDataAnalysis` katalogo paleisk C# laboratoriją. `work/bitcoin-core/bin` turi būti patikrintas oficialus Bitcoin Core 30.2 Windows leidimas.
 
 ```powershell
-$bin = (Resolve-Path .\work\bitcoin-core\bin).Path
-$run = Get-Date -Format yyyyMMdd-HHmmss
-$data = ".\work\node-data-$run"
-$results = ".\work\local-evidence-$run"
-python .\regtest_lab.py --bitcoind "$bin\bitcoind.exe" --bitcoin-cli "$bin\bitcoin-cli.exe" --datadir $data --evidence $results
+dotnet run --project .\RegtestTxidGenerator -- .\work\bitcoin-core\bin
 ```
 
-Scenarijus naujame `regtest` mazge sukuria `MIF` ir `student` pinigines, iškasa 101 bloką ir išsiunčia 1 BTC. Išvestyje `before` turi rodyti 0 patvirtinimų ir `in_mempool: true`, o `after` – 1 patvirtinimą ir `in_mempool: false`. Mokėjimas patenka į bloką Nr. 102.
+Programa paleidžia vietinį `regtest` mazgą, sukuria `MIF` ir `student` pinigines, iškasa 110 blokų pagal `appsettings.json` ir išsiunčia 1 bandomąjį BTC. Prieš kasant kitą bloką mokėjimas turi 0 patvirtinimų ir yra `mempool`. Iškasus bloką Nr. 111, jis turi 1 patvirtinimą ir iš `mempool` dingsta.
 
-- `$results\lab.json` – pradinė mazgo būsena, balansai po 101 bloko, mokėjimo būsena prieš ir po kasimo, bloko hash ir neapdorota transakcija.
-- `$results\prevouts.json` – prieš mokėjimą užfiksuotos neišleistos `MIF` išvestys. Jų vertės reikalingos `v0.3` mokesčiui apskaičiuoti.
+Paleidimo metu patikrinta, kad pradinis mazgas turėjo 0 blokų ir 0 ryšių. Po 110 blokų `MIF` piniginėje buvo 500 BTC, kuriuos galima išleisti, ir 5 000 BTC dar nesubrendusių atlygių.
 
-Šios laboratorijos išvestys sukuriamos paleidus komandą. Merkle testas atskirai naudoja anksčiau išsaugotus 111-o bloko `txid`.
+- `regtest-json/<bloko-maiša>/lab.json` išsaugo pradinio mazgo RPC atsakymus su stebėjimo laiku, kasėjo balansą, `before` ir `after` būsenas, bloko maišą bei mokėjimo baitus ir dekoduotus laukus.
+- `regtest-json/<bloko-maiša>/prevouts.json` išsaugo prieš mokėjimą užfiksuotas neišleistas `MIF` išvestis.
+- Meniu įvedus `111`, programa parodo bloko transakcijų ID ir Merkle šaknį bei išsaugo bloko antraštės JSON.
 
-Baigęs sustabdyk šį mazgą. Jei iškart tęsi `v0.3` analizę, naudok tuos pačius `$data` ir `$results` katalogus.
-
-```powershell
-& "$bin\bitcoin-cli.exe" -regtest "-datadir=$((Resolve-Path $data).Path)" stop
-```
+Baigęs įvesk `q`. Programa sustabdys savo laikiną mazgą, o JSON ataskaitos liks `regtest-json` aplanke.

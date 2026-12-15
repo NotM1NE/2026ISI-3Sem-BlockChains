@@ -13,6 +13,7 @@ internal static class RegtestConsole
         Console.WriteLine($"Mokėjimo ID: {payment.TransactionId}");
         ShowPaymentStatus("Prieš kasimą", payment.Before);
         ShowPaymentStatus("Po kasimo", payment.After);
+        Console.WriteLine($"Laboratorijos ataskaita: {payment.ReportPath}");
 
         while (true)
         {
