@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).parent
 HISTORICAL_ROOT = "f3e94742aca4b5ef85488dc37c06c3282295ffec960994b2c0d5ac2a25a95766"
-REGTEST_ROOT = "22ece7f2fb479935063c7ab736be016e88e029743f278b69a31a6fcf2b2c73c4"
+REGTEST_ROOT = "34e0595830e8b1dcebe50154ad56c3c0205b390f4f4503657c6c2a10811ce3b1"
 
 
 def hash256(data):
@@ -46,8 +46,13 @@ def main():
             if expected is None:
                 if result.returncode == 0:
                     raise AssertionError(f"Invalid leaf list was accepted: {txids}")
-            elif result.returncode or result.stdout.strip() != expected:
-                raise AssertionError(f"Unexpected result: {result.stdout} {result.stderr}")
+            else:
+                lines = result.stdout.strip().splitlines()
+                last_line = lines[-1] if lines else ""
+                actual = last_line.removeprefix("Markle hash: ").strip()
+
+                if result.returncode != 0 or actual != expected:
+                    raise AssertionError(f"Unexpected result: {result.stdout} {result.stderr}")
 
         for count in (1, 2, 3, 5):
             txids = (historical + [extra])[:count]

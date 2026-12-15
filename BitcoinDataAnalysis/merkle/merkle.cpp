@@ -1,5 +1,6 @@
 #include <bitcoin/system/hash/functions.hpp>
 
+#include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <fstream>
@@ -11,70 +12,103 @@
 
 using libbitcoin::system::bitcoin_hash;
 using libbitcoin::system::hash_digest;
+using std::cout;
+using std::endl;
+using std::ifstream;
+using std::string;
+using std::vector;
 
-hash_digest decode_txid(const std::string& hex)
+hash_digest decode_txid(const string &hex)
 {
-    hash_digest bytes{};
-    if (hex.size() != bytes.size() * 2)
+    hash_digest bytes{}; // array<uint8_t, 32> bytes{};
+
+    if (hex.size() != 64)
         throw std::invalid_argument("Each txid must contain exactly 64 hexadecimal characters.");
 
-    for (size_t index = 0; index < bytes.size(); ++index)
+    for (size_t i = 0; i < bytes.size(); ++i)
     {
-        const auto first = hex.data() + index * 2;
-        unsigned value{};
-        const auto result = std::from_chars(first, first + 2, value, 16);
-        if (result.ec != std::errc{} || result.ptr != first + 2)
+        string pair = hex.substr(i * 2, 2); // one byte
+        unsigned value = 0;
+
+        // DEBUG
+        // cout << "pair.data: " << pair.data() << " ";
+        // cout << "pair.size: " << pair.size() << endl;
+
+        const char *start = pair.data();
+        const char *end = start + 2;
+
+        auto result = std::from_chars(start, end, value, 16);
+
+        if (result.ec != std::errc{} || result.ptr != end)
             throw std::invalid_argument("A txid contains non-hexadecimal characters.");
 
-        bytes[bytes.size() - index - 1] = static_cast<std::uint8_t>(value);
+        bytes[i] = static_cast<std::uint8_t>(value);
+
+        // cout << "Byte result: " << std::hex << value << std::dec << endl;
+        // cout << "-----------" << endl;
     }
+
+    // convert tranactionId from display order to bitcoins byte order for merkle
+    std::reverse(bytes.begin(), bytes.end());
     return bytes;
 }
 
-hash_digest merkle_root(std::vector<hash_digest> level)
+hash_digest merkle_root(vector<hash_digest> level)
 {
     if (level.empty())
         throw std::invalid_argument("A Bitcoin block requires at least one transaction.");
 
     while (level.size() > 1)
     {
-        std::vector<hash_digest> parents;
-        for (size_t index = 0; index < level.size(); index += 2)
+        if (level.size() % 2 != 0)         // if [ A ]  [ B ]  [ C ]
+            level.push_back(level.back()); //[ A ]  [ B ]  [ C ]  [ C ]
+
+        vector<hash_digest> next_level;
+
+        for (size_t i = 0; i < level.size(); i += 2)
         {
-            const auto& left = level[index];
-            const auto& right = index + 1 < level.size() ? level[index + 1] : left;
-            parents.push_back(bitcoin_hash(left, right));
+            const auto &left = level[i];
+            const auto &right = level[i + 1];
+
+            hash_digest pair_hash = bitcoin_hash(left, right); // sujungiam
+            next_level.push_back(pair_hash);
         }
-        level.swap(parents);
+
+        level.swap(next_level);
     }
+
     return level.front();
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     try
     {
         if (argc != 2)
             throw std::invalid_argument("Usage: merkle <file-with-one-txid-per-line>");
 
-        std::ifstream input(argv[1]);
+        ifstream input(argv[1]);
+
         if (!input)
             throw std::runtime_error("Could not open the txid file.");
 
-        std::vector<hash_digest> leaves;
-        for (std::string txid; std::getline(input, txid);)
+        vector<hash_digest> transaction_ids;
+        string transactionId;
+
+        while (input >> transactionId)
         {
-            if (!txid.empty() && txid.back() == '\r')
-                txid.pop_back();
-            leaves.push_back(decode_txid(txid));
+            auto decoded_txid = decode_txid(transactionId);
+            transaction_ids.push_back(decoded_txid);
         }
 
-        const auto root = merkle_root(leaves);
+        const auto root = merkle_root(transaction_ids);
+
+        cout << "Markle hash: ";
         for (auto byte = root.rbegin(); byte != root.rend(); ++byte)
-            std::cout << std::hex << std::setfill('0') << std::setw(2) << static_cast<unsigned>(*byte);
-        std::cout << '\n';
+            cout << std::hex << std::setfill('0') << std::setw(2) << static_cast<unsigned>(*byte);
+        cout << '\n';
     }
-    catch (const std::exception& error)
+    catch (const std::exception &error)
     {
         std::cerr << "Error: " << error.what() << '\n';
         return 1;
