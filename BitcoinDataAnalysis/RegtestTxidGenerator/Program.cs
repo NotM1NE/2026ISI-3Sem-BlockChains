@@ -35,7 +35,7 @@ public static class Program
             await using var node = await BitcoinCoreNode.StartAsync(args[0], new Uri(settings.RpcEndpoint).Port);
             var lab = new RegtestLab(node, settings);
             var demo = await lab.PrepareAsync();
-            await RegtestConsole.RunAsync(lab, demo.Height, demo.PaymentId, settings.PaymentAmountBtc);
+            await RegtestConsole.RunAsync(lab, demo, settings.PaymentAmountBtc);
             return 0;
         }
         catch (OptionsValidationException error)

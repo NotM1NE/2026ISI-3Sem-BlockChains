@@ -4,7 +4,7 @@
 
 ```powershell
 cd BitcoinDataAnalysis
-g++ -std=c++20 -O2 -static -I.\work\libbitcoin-system\include -I.\work\libbitcoin-build\include .\merkle\merkle.cpp -o .\main.exe
+g++ -std=c++20 -I.\work\libbitcoin-system .\merkle\merkle.cpp -o main.exe
 .\main.exe .\fixtures\block100000-txids.txt
 .\main.exe .\evidence\regtest-txids.txt
 ```

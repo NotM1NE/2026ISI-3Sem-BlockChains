@@ -5,10 +5,14 @@ namespace RegtestTxidGenerator.UI;
 
 internal static class RegtestConsole
 {
-    internal static async Task RunAsync(RegtestLab lab, int tipHeight, string paymentId, decimal paymentAmount)
+    internal static async Task RunAsync(RegtestLab lab, RegtestPayment payment, decimal paymentAmount)
     {
+        int tipHeight = payment.Block.Height;
         string paymentLabel = $"bandomasis {paymentAmount} BTC mokėjimas";
         Console.WriteLine($"Regtest paruoštas. Patvirtintas {paymentLabel} bloke #{tipHeight}.");
+        Console.WriteLine($"Mokėjimo ID: {payment.TransactionId}");
+        ShowPaymentStatus("Prieš kasimą", payment.Before);
+        ShowPaymentStatus("Po kasimo", payment.After);
 
         while (true)
         {
@@ -24,10 +28,16 @@ internal static class RegtestConsole
             }
 
             var block = await lab.GetBlockAsync(height);
-            ShowBlock(block, paymentId, paymentLabel);
-            string path = await lab.ExportBlockAsync(block);
+            ShowBlock(block, payment.TransactionId, paymentLabel);
+            string path = await lab.ExportBlockAsync(block, payment);
             Console.WriteLine($"Išsaugotas JSON: {path}\n");
         }
+    }
+
+    private static void ShowPaymentStatus(string label, PaymentStatus status)
+    {
+        string inMempool = status.InMempool ? "taip" : "ne";
+        Console.WriteLine($"{label}: patvirtinimų {status.Confirmations}, mempool: {inMempool}");
     }
 
     private static void ShowBlock(RegtestBlock block, string paymentId, string paymentLabel)
