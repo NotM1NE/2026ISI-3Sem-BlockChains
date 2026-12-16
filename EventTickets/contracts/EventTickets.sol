@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+import {Phase, Ticket, WrongPhase, PhaseChanged} from "./TicketDefinitions.sol";
+
 contract EventTickets {
-    enum Phase { Sales, Admission, Finished, Cancelled }
-    enum Ticket { None, Active, Used, Refunded }
 
     error InvalidEvent();
     error OrganizerOnly();
     error ValidatorOnly();
-    error WrongPhase(Phase expected, Phase actual);
     error WrongTicket(Ticket expected, Ticket actual);
     error StaffCannotBuy();
     error WrongPrice(uint256 expected, uint256 supplied);
@@ -16,7 +15,6 @@ contract EventTickets {
     error NoProceeds();
     error PaymentFailed();
 
-    event PhaseChanged(Phase phase);
     event TicketPurchased(address indexed attendee, uint256 price);
     event TicketValidated(address indexed attendee);
     event TicketRefunded(address indexed attendee, uint256 amount);
@@ -34,10 +32,12 @@ contract EventTickets {
     mapping(address => Ticket) public tickets;
 
     constructor(string memory name, uint256 price, uint256 seats, address gateValidator) {
-        if (bytes(name).length == 0 || price == 0 || seats == 0) {
+        if (bytes(name).length == 0 || price == 0 || seats == 0) 
+        {
             revert InvalidEvent();
         }
-        if (gateValidator == address(0) || gateValidator == msg.sender) {
+        if (gateValidator == address(0) || gateValidator == msg.sender) 
+        {
             revert InvalidEvent();
         }
 
@@ -61,6 +61,7 @@ contract EventTickets {
     function buyTicket() external payable inPhase(Phase.Sales) {
         if (msg.sender == organizer || msg.sender == validator) revert StaffCannotBuy();
         if (msg.value != ticketPrice) revert WrongPrice(ticketPrice, msg.value);
+        
         _requireTicket(msg.sender, Ticket.None);
         if (ticketsSold == capacity) revert SoldOut();
 
