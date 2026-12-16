@@ -1,60 +1,60 @@
-# 3 darbas – Bitcoin duomenų analizė
+# Renginio bilietai
 
-## 1. C++ Merkle programa
+4 praktinis darbas · v0.1
 
-```powershell
-cd BitcoinDataAnalysis
-g++ -std=c++20 -I.\work\libbitcoin-system .\merkle\merkle.cpp -o main.exe
-.\main.exe .\fixtures\block100000-txids.txt
-.\main.exe .\evidence\regtest-txids.txt
+Sutartis valdo vieno renginio bilietus. Viena piniginė gali nusipirkti vieną bilietą, kol yra laisvų vietų. Bilietą galima panaudoti vieną kartą.
+
+## Dalyviai
+
+- **Organizatorius** nustato kainą ir vietų skaičių, atidaro įleidimą ir pasibaigus renginiui atsiima įplaukas. Iki įleidimo gali atšaukti renginį.
+- **Dalyvis** sumoka už bilietą. Jei renginys atšaukiamas, pats atsiima sumokėtą sumą.
+- **Kontrolierius** prie įėjimo pažymi bilietą panaudotu pagal dalyvio piniginės adresą.
+
+Sutartis tikrina paskyrą, veiksmų eilę ir mokėjimo sumą. Fizinį įėjimą patvirtina kontrolierius. Jei organizatorius renginio neužbaigia arba neatšaukia, pinigai lieka sutartyje.
+
+## Sekų diagrama
+
+```mermaid
+sequenceDiagram
+    actor O as Organizatorius
+    actor D as Dalyvis
+    actor K as Kontrolierius
+    participant S as Sutartis
+    O->>S: Įdiegia sutartį ir nustato kainą bei vietų skaičių
+    D->>S: buyTicket() su bilieto kaina
+    alt Renginys vyksta
+        O->>S: openAdmission()
+        K->>S: validateTicket(dalyvio adresas)
+        O->>S: finishEvent()
+        O->>S: withdrawProceeds()
+    else Renginys atšaukiamas iki įleidimo
+        O->>S: cancelEvent()
+        D->>S: claimRefund()
+    end
 ```
 
-## 2. RegtestTxidGenerator
+## Paleidimas
+
+Su Node.js 24 iš projekto šaknies paleisk vietinį tinklą.
 
 ```powershell
-dotnet run --project .\RegtestTxidGenerator -- .\work\bitcoin-core\bin
+cd EventTickets
+npm.cmd ci
+npm.cmd run node
 ```
 
-## 3. Python testas
+Kitame terminale įdiek sutartį ir paleisk testus.
 
 ```powershell
-python .\test_merkle.py .\main.exe
+cd EventTickets
+npm.cmd run deploy
+npm.cmd test
 ```
 
-Testas naudoja išsaugotus C# generatoriaus 111-o `regtest` bloko `txid`.
+Vietinis tinklas veikia adresu `http://127.0.0.1:8545`, grandinės ID yra `31337`. Diegimas sukuria 10 vietų renginį su 0,01 ETH bilietu. Paskyra `#0` yra organizatorius, `#1` kontrolierius, `#2` dalyvis.
 
-## 4. BlockchainSimulation (C#)
+Keturi testai tikrina sėkmingą eigą, teises, kainą ir vietų limitą bei pinigų grąžinimą. Norėdamas pradėti demonstraciją iš naujo, pakartok diegimą.
 
-Iš `BitcoinDataAnalysis` katalogo.
+## Šaltiniai ir DI
 
-```powershell
-# Įprasta simuliacija su savo maiša
-dotnet run --project ..\BlockchainSimulation -- --simulate
-
-# Bitcoin Merkle šaknis su dvigubu SHA-256
-dotnet run --project ..\BlockchainSimulation -- --bitcoin-merkle .\fixtures\block100000-txids.txt
-dotnet run --project ..\BlockchainSimulation -- --bitcoin-merkle .\evidence\regtest-txids.txt
-```
-
-## Duomenų failai
-
-- [`fixtures/block100000-txids.txt`](BitcoinDataAnalysis/fixtures/block100000-txids.txt) – keturi Bitcoin mainnet bloko Nr. 100 000 transakcijų ID bloko eilės tvarka. Tai C++ programos įvestis.
-- [`evidence/regtest-txids.txt`](BitcoinDataAnalysis/evidence/regtest-txids.txt) – du C# generatoriaus 111-o bloko `txid`. Pirmas yra `coinbase`, antras – 1 BTC mokėjimas. Merkle šaknis yra `34e0595830e8b1dcebe50154ad56c3c0205b390f4f4503657c6c2a10811ce3b1`.
-
-## 5. v0.2 – mokėjimas prieš ir po patvirtinimo
-
-Iš `BitcoinDataAnalysis` katalogo paleisk C# laboratoriją. `work/bitcoin-core/bin` turi būti patikrintas oficialus Bitcoin Core 30.2 Windows leidimas.
-
-```powershell
-dotnet run --project .\RegtestTxidGenerator -- .\work\bitcoin-core\bin
-```
-
-Programa paleidžia vietinį `regtest` mazgą, sukuria `MIF` ir `student` pinigines, iškasa 110 blokų pagal `appsettings.json` ir išsiunčia 1 bandomąjį BTC. Prieš kasant kitą bloką mokėjimas turi 0 patvirtinimų ir yra `mempool`. Iškasus bloką Nr. 111, jis turi 1 patvirtinimą ir iš `mempool` dingsta.
-
-Paleidimo metu patikrinta, kad pradinis mazgas turėjo 0 blokų ir 0 ryšių. Po 110 blokų `MIF` piniginėje buvo 500 BTC, kuriuos galima išleisti, ir 5 000 BTC dar nesubrendusių atlygių.
-
-- `regtest-json/<bloko-maiša>/lab.json` išsaugo pradinio mazgo RPC atsakymus su stebėjimo laiku, kasėjo balansą, `before` ir `after` būsenas, bloko maišą bei mokėjimo baitus ir dekoduotus laukus.
-- `regtest-json/<bloko-maiša>/prevouts.json` išsaugo prieš mokėjimą užfiksuotas neišleistas `MIF` išvestis.
-- Meniu įvedus `111`, programa parodo bloko transakcijų ID ir Merkle šaknį bei išsaugo bloko antraštės JSON.
-
-Baigęs įvesk `q`. Programa sustabdys savo laikiną mazgą, o JSON ataskaitos liks `regtest-json` aplanke.
+Remtasi VU 4 praktinės užduoties aprašu, [Solidity dokumentacija](https://docs.soliditylang.org/) ir [Hardhat dokumentacija](https://hardhat.org/docs/). „OpenAI Codex“ padėjo parengti modelį, kodą, testus ir README.
