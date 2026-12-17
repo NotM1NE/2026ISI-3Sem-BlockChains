@@ -4,7 +4,7 @@
 
 ```powershell
 cd BitcoinDataAnalysis
-g++ -std=c++20 -O2 -static -I.\work\libbitcoin-system\include -I.\work\libbitcoin-build\include .\merkle\merkle.cpp -o .\main.exe
+g++ -std=c++20 -O2 -static -I.\work\libbitcoin-system .\merkle\merkle.cpp -o .\main.exe
 .\main.exe .\fixtures\block100000-txids.txt
 .\main.exe .\evidence\regtest-txids.txt
 ```
@@ -32,8 +32,8 @@ Iš `BitcoinDataAnalysis` katalogo.
 dotnet run --project ..\BlockchainSimulation -- --simulate
 
 # Bitcoin Merkle šaknis su dvigubu SHA-256
-dotnet run --project ..\BlockchainSimulation -- --bitcoin-merkle .\fixtures\block100000-txids.txt
-dotnet run --project ..\BlockchainSimulation -- --bitcoin-merkle .\evidence\regtest-txids.txt
+dotnet run --project ..\BlockchainSimulation -- --bitcoin-merkle ..\BitcoinDataAnalysis\fixtures\block100000-txids.txt
+dotnet run --project ..\BlockchainSimulation -- --bitcoin-merkle ..\BitcoinDataAnalysis\evidence\regtest-txids.txt
 ```
 
 ## Duomenų failai
