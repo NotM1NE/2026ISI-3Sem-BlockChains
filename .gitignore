@@ -599,3 +599,27 @@ pyrightconfig.json
 # End of https://www.toptal.com/developers/gitignore/api/python
 
 /BitcoinDataAnalysis/*.exe
+# Bitcoin Core local files
+/BitcoinDataAnalysis/node-data/
+/BitcoinDataAnalysis/**/.cookie
+/BitcoinDataAnalysis/**/wallet.dat
+/BitcoinDataAnalysis/**/wallets/
+/BitcoinDataAnalysis/**/.env.*
+!/BitcoinDataAnalysis/**/.env.example
+/BitcoinDataAnalysis/local-evidence/
+/BitcoinDataAnalysis/work/
+/BitcoinDataAnalysis/**/regtest-json/
+/BitcoinDataAnalysis/**/regtest-block-*-rpc.json
+
+# EventTickets local files
+/EventTickets/**/cache/
+/EventTickets/**/coverage/
+/EventTickets/**/.env.*
+/EventTickets/web/.next/
+/EventTickets/web/next-env.d.ts
+/EventTickets/web/public/deployment.json
+/EventTickets/web/public/deployment.json.tmp
+/EventTickets/web/**/*.tsbuildinfo
+
+/EventTickets/accounts.txt
+!/EventTickets/web/lib/
