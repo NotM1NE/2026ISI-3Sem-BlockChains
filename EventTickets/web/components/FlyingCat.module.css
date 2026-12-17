@@ -1,0 +1,59 @@
+.sky {
+  --cat-size: 100px;
+  position: absolute;
+  inset: 32px 0 0;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sky.sectionSky {
+  inset-block-start: 32px;
+  inset-inline: 16px;
+}
+
+.flight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--cat-size);
+  height: var(--cat-size);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flight [data-cat-sprite] {
+    animation: spin-in-flight 30s linear infinite paused;
+  }
+
+  .flight[data-flying] [data-cat-sprite] {
+    animation-play-state: running;
+  }
+}
+
+@keyframes spin-in-flight {
+  to { transform: rotate(1turn); }
+}
+
+@media (min-width: 640px) {
+  .sky {
+    --cat-size: 120px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sky {
+    --cat-size: 160px;
+  }
+}
+
+@media (max-width: 639px) {
+  .sky.sectionSky {
+    display: none;
+  }
+
+}

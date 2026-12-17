@@ -13,7 +13,7 @@ type Props = {
 
 export default function WalletPanel({ account, chain, rightNetwork, walletAvailable, walletChecked, hasDeployment, connecting, onSwitchNetwork }: Props) {
   return (
-    <section className="min-w-0 space-y-4 border-t border-line pt-7 md:border-t-0 md:border-l md:pt-0 md:pl-10" aria-label="Piniginės duomenys">
+    <section className="min-w-0 space-y-4 border-t border-line pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-8" aria-label="Piniginės duomenys">
       <h2 className={sectionTitle}>Piniginė</h2>
       {account && <code className={addressText}>{account}</code>}
       {walletChecked && !walletAvailable && <div className="space-y-2">

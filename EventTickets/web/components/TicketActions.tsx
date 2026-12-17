@@ -52,7 +52,7 @@ function TicketControls({ event, disabled, onAction }: Props) {
   if (account === organizer) {
     if (phase === Phase.sales) {
       return (
-        <div className="grid gap-2.5">
+        <div className="grid gap-2.5 sm:grid-cols-2">
           <button className={primaryButton} disabled={disabled} onClick={() => onAction("openAdmission")}>Atidaryti įėjimą</button>
           <button className={dangerButton} disabled={disabled} onClick={() => onAction("cancelEvent")}>Atšaukti renginį</button>
         </div>
@@ -92,7 +92,7 @@ type PanelProps = Omit<Props, "event"> & { event: EventSnapshot | null; role: st
 
 export default function TicketActions({ event, role, notice, disabled, onAction }: PanelProps) {
   return (
-    <section className="min-w-0 space-y-5" aria-label="Paskyros veiksmai">
+    <section className="min-w-0 space-y-4" aria-label="Paskyros veiksmai">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className={sectionTitle}>Veiksmai</h2>{role && <span className={`${pill} bg-raised`}>{role}</span>}
       </div>
