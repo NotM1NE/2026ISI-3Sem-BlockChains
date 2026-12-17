@@ -1,7 +1,5 @@
 <Solution>
-  <Folder Name="/BitcoinDataAnalysis/">
-    <Project Path="BitcoinDataAnalysis/RegtestTxidGenerator/RegtestTxidGenerator.csproj" />
-  </Folder>
+  <Folder Name="/BitcoinDataAnalysis/" />
   <Project Path="Blockchain/Blockchain.csproj" />
   <Project Path="BlockchainSimulation/BlockchainSimulation.csproj" />
 </Solution>
