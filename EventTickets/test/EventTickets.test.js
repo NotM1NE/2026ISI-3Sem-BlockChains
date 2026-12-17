@@ -41,6 +41,19 @@ test("the attendee uses a ticket once and the organizer collects the price", asy
   await assert.rejects(contract.withdrawProceeds(), /NoProceeds/);
 });
 
+test("another account cannot withdraw the event proceeds", async () => {
+  const contract = await deploy();
+  const address = await contract.getAddress();
+
+  await contract.connect(attendee).buyTicket({ value: price });
+  await contract.openAdmission();
+  await contract.finishEvent();
+
+  await assert.rejects(contract.connect(stranger).withdrawProceeds(), /OrganizerOnly/);
+  assert.equal(await contract.escrow(), price);
+  assert.equal(await ethers.provider.getBalance(address), price);
+});
+
 test("only the assigned accounts can manage the event and mark entry", async () => {
   const contract = await deploy();
   await contract.connect(attendee).buyTicket({ value: price });
