@@ -51,7 +51,13 @@ npm.cmd run deploy
 npm.cmd test
 ```
 
-Vietinis tinklas veikia adresu `http://127.0.0.1:8545`, grandinės ID yra `31337`. Diegimas sukuria 10 vietų renginį su 0,01 ETH bilietu. Paskyra `#0` yra organizatorius, `#1` kontrolierius, `#2` dalyvis.
+Vietinis tinklas veikia adresu `http://127.0.0.1:8545`, grandinės ID yra `31337`. Paleidus diegimą be parametrų, sukuriamas 10 vietų renginys su 0,01 ETH bilietu. Paskyra `#0` yra organizatorius, `#1` kontrolierius, `#2` dalyvis.
+
+Norėdamas pasirinkti bilieto kainą ETH ir vietų skaičių, diegdamas perduok `--price` ir `--seats`.
+
+```powershell
+npm.cmd run deploy -- --price 0.02 --seats 30
+```
 
 Keturi testai tikrina sėkmingą eigą, teises, kainą ir vietų limitą bei pinigų grąžinimą. Norėdamas pradėti demonstraciją iš naujo, pakartok diegimą.
 
