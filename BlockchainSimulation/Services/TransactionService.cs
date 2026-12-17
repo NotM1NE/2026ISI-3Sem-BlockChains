@@ -53,8 +53,8 @@ public static class TransactionService
         return Hashing.Compute(Encoding.UTF8.GetBytes(GetHashInput(payment)));
     }
     public static bool TryApply(
-    Payment payment,
-    Dictionary<string, List<Utxo>> utxosByUser)
+        Payment payment,
+        Dictionary<string, List<Utxo>> utxosByUser)
     {
         if (GetPaymentDataError(payment, utxosByUser) is not null ||
             payment.InputIds.Count == 0 ||
