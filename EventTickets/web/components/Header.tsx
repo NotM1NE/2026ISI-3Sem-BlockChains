@@ -3,15 +3,15 @@
 import Image from "next/image";
 import { useTicketAppContext } from "../context/TicketAppContext";
 import { shortAddress } from "../lib/tickets";
-import { focusRing, pill, secondaryButton } from "./styles";
+import { contentWidth, focusRing, pill, secondaryButton } from "./styles";
 
 export default function Header() {
   const { wallet } = useTicketAppContext();
   const { account, connecting, connect } = wallet;
 
   return (
-    <header className="absolute inset-x-0 top-0 z-10 border-b border-white/20 bg-black/90">
-      <div className="mx-auto flex min-h-17 max-w-[1740px] items-center justify-between gap-3 px-5 sm:px-10">
+    <header className="border-b border-line bg-paper">
+      <div className={`${contentWidth} flex min-h-16 items-center justify-between gap-3`}>
         <a href="#renginys" className={`flex items-center gap-3 ${focusRing}`}>
           <Image src="/midi/logo.png" alt="MIDI" width={42} height={44} className="h-10 w-auto" />
           <span className="grid gap-0.5 text-xs leading-tight font-extrabold tracking-[.13em] uppercase">

@@ -6,7 +6,7 @@ type Props = { activity: TicketActivity[]; refreshing: boolean; onRefresh: () =>
 
 export default function EventHistory({ activity, refreshing, onRefresh }: Props) {
   return (
-    <section id="istorija" className="space-y-4 border-t border-line pt-7 sm:pt-9" aria-label="Renginio istorija">
+    <section id="istorija" className="space-y-4 border-t border-line pt-6 sm:pt-7" aria-label="Renginio istorija">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className={sectionTitle}>Renginio istorija</h2>
         <button className={secondaryButton} disabled={refreshing} onClick={onRefresh}>Atnaujinti duomenis</button>

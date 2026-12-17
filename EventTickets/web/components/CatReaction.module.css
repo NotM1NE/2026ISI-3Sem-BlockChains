@@ -1,0 +1,156 @@
+.reaction {
+  pointer-events: none;
+  user-select: none;
+}
+
+.button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.button:focus-visible {
+  border-radius: 20%;
+  outline: 2px solid #70cfff;
+  outline-offset: -4px;
+}
+
+.cat {
+  position: relative;
+  display: block;
+  transform: rotate(var(--flight-rotation, 0deg));
+}
+
+.cat img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.button:not([aria-disabled="true"]):active .cat {
+  scale: 0.92;
+}
+
+.button[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.angerMarks {
+  position: absolute;
+  top: 5%;
+  left: 63%;
+  width: 24%;
+  height: 11%;
+  color: #ffad7c;
+  background: linear-gradient(currentColor, currentColor) center top / 11% 65% no-repeat;
+  pointer-events: none;
+}
+
+.angerMarks::before,
+.angerMarks::after {
+  content: "";
+  position: absolute;
+  top: 34%;
+  width: 11%;
+  height: 60%;
+  background: currentColor;
+}
+
+.angerMarks::before {
+  left: 2%;
+  rotate: -38deg;
+}
+
+.angerMarks::after {
+  right: 2%;
+  rotate: 38deg;
+}
+
+.status {
+  position: absolute;
+  bottom: 80%;
+  left: 54%;
+  z-index: 1;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.cloud {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  padding: 8px 13px 15px;
+  color: #092437;
+  font: 700 12px/1.1 ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.cloud::before,
+.cloud::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(
+    8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px,
+    calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+    100% calc(100% - 15px), calc(100% - 4px) calc(100% - 15px),
+    calc(100% - 4px) calc(100% - 11px), calc(50% + 6px) calc(100% - 11px),
+    calc(50% + 6px) calc(100% - 6px), calc(50% + 2px) calc(100% - 6px),
+    calc(50% + 2px) 100%, calc(50% - 2px) 100%,
+    calc(50% - 2px) calc(100% - 11px), 4px calc(100% - 11px),
+    4px calc(100% - 15px), 0 calc(100% - 15px), 0 8px, 4px 8px, 4px 4px, 8px 4px
+  );
+}
+
+.cloud::before {
+  background: #0075b5;
+  transform: translateY(2px);
+}
+
+.cloud::after {
+  background: #e7f7ff;
+}
+
+.status[data-angry] {
+  bottom: 100%;
+}
+
+.status[data-angry] .cloud {
+  color: #720b13;
+}
+
+.status[data-angry] .cloud::before {
+  background: #b51e2b;
+}
+
+.status[data-angry] .cloud::after {
+  background: #ffe2e4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button[aria-disabled="true"] {
+    animation: angry-shake 240ms ease-in-out 3;
+  }
+
+  .cloud {
+    animation: cloud-pop 160ms ease-out both;
+    transform-origin: center bottom;
+  }
+}
+
+@keyframes angry-shake {
+  25% { translate: -3px; }
+  75% { translate: 3px; }
+}
+
+@keyframes cloud-pop {
+  from { transform: translateY(5px) scale(0.85); }
+}
