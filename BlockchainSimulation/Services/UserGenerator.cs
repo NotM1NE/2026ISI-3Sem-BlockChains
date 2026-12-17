@@ -21,6 +21,8 @@ public static class UserGenerator
             string name = Names[random.Next(Names.Length)];
             string publicKey = (index + 1).ToString("x8");
             long value = random.Next(minBalance - 1, maxBalance) + 1;
+
+            //utxo sudarymas
             string originId = GenerateUtxoId(name, publicKey, value);
             int utxoCount = splitInitialFunds ? (int)Math.Min(value, 1 + index % 4) : 1;
             var utxos = new List<Utxo>(utxoCount);

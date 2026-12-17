@@ -88,6 +88,7 @@ public static class TransactionService
 
         long change = total - payment.Amount;
 
+        //utxo deletion
         foreach (var utxo in inputs)
             senderUtxos.Remove(utxo);
 
@@ -132,6 +133,7 @@ public static class TransactionService
         var inputs = new List<Utxo>();
         long total = 0;
 
+        // utxo selection
         foreach (var utxo in balance[request.Sender])
         {
             if (utxo.Value <= 0 || utxo.Value > long.MaxValue - total)
