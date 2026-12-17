@@ -1,14 +1,39 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
-import { artifacts, network } from "hardhat";
+import { parseArgs } from "node:util";
+import { MaxUint256, parseEther } from "ethers";
+import { artifacts, network, tasks } from "hardhat";
 
-const connection = await network.create();
+const { values } = parseArgs({
+  args: import.meta.main ? process.argv.slice(2) : [],
+  options: {
+    price: { type: "string", default: "1" },
+    seats: { type: "string", default: "10" },
+  },
+});
+
+const priceError = "--price turi būti teigiama ETH suma, pvz. 0.02.";
+let price;
+try {
+  price = parseEther(values.price);
+} catch {
+  throw new RangeError(priceError);
+}
+if (price <= 0n || price > MaxUint256) throw new RangeError(priceError);
+
+const seats = /^\d+$/.test(values.seats) ? BigInt(values.seats) : 0n;
+if (seats <= 0n || seats > MaxUint256) {
+  throw new RangeError("--seats turi būti teigiamas sveikasis skaičius, pvz. 30.");
+}
+
+if (import.meta.main) await tasks.getTask("build").run({ quiet: true });
+const connection = await network.create(import.meta.main ? "localhost" : undefined);
 const { ethers } = connection;
 const [organizer, validator, attendee] = await ethers.getSigners();
 
 const tickets = await ethers.deployContract("EventTickets", [
   "MIDI uždarymo vakaras",
-  ethers.parseEther("1"),
-  10,
+  price,
+  seats,
   validator.address,
 ], organizer);
 await tickets.waitForDeployment();
