@@ -14,24 +14,9 @@ Sutartis tikrina paskyrą, veiksmų eilę ir mokėjimo sumą. Fizinį įėjimą 
 
 ## Sekų diagrama
 
-```mermaid
-sequenceDiagram
-    actor O as Organizatorius
-    actor D as Dalyvis
-    actor K as Kontrolierius
-    participant S as Sutartis
-    O->>S: Įdiegia sutartį ir nustato kainą bei vietų skaičių
-    D->>S: buyTicket() su bilieto kaina
-    alt Renginys vyksta
-        O->>S: openAdmission()
-        K->>S: validateTicket(dalyvio adresas)
-        O->>S: finishEvent()
-        O->>S: withdrawProceeds()
-    else Renginys atšaukiamas iki įleidimo
-        O->>S: cancelEvent()
-        D->>S: claimRefund()
-    end
-```
+![Renginio bilietų pirkimas, įėjimo patikra, įplaukų išmokėjimas ir pinigų grąžinimas](EventTickets/docs/Renginio-bilietai.png)
+
+[Redaguojama „draw.io“ diagrama](EventTickets/docs/Renginio-bilietai.drawio)
 
 ## Paleidimas
 
