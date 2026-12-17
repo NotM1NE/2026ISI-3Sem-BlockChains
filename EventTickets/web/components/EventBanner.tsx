@@ -15,7 +15,7 @@ type Props = {
 
 function phaseHint(phase: number) {
   switch (phase) {
-    case Phase.sales: return "Dalyviai perka bilietus. Organizatorius atidaro įėjimą, kai prasideda renginys.";
+    case Phase.sales: return "MIDI Uždarymo vakaras - paskutinis renginys";
     case Phase.admission: return "Kontrolierius patikrina bilietus. Po įėjimo organizatorius užbaigia renginį.";
     case Phase.finished: return "Organizatorius gali atsiimti surinktas įplaukas.";
     case Phase.cancelled: return "Dalyviai gali susigrąžinti mokėjimą už nepanaudotą bilietą.";
