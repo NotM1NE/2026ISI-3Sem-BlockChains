@@ -16,7 +16,7 @@ const dosis = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "MIDI uždarymo vakaras · Bilietai",
+  title: "MIDI uždarymo vakaras Bilietai",
   description: "Renginio bilietų pirkimas ir vienkartinė įėjimo patikra.",
 };
 
