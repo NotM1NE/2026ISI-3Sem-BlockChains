@@ -18,6 +18,21 @@ Sutartis tikrina paskyrą, veiksmų eilę ir mokėjimo sumą. Fizinį įėjimą 
 
 [Redaguojama „draw.io“ diagrama](EventTickets/docs/Renginio-bilietai.drawio)
 
+## Gas sąnaudų analizė
+
+Iš EventTickets katalogo paleisk analizę. Ji naudoja laikiną vietinę Hardhat grandinę, išmatuoja tris transakcijas ir parodo gasUsed, gasPrice bei sumokėtą mokestį. Kainos ir vietų skaičius nurodyti scenarijuje.
+
+Paleisk `npm.cmd run gas` iš EventTickets katalogo.
+
+Viena eth_call užklausa tik perskaito bilieto kainą. Ji nekeičia sutarties būsenos ir nėra transakcija. Mokesčio pavyzdys priklauso nuo tuo metu naudotos tinklo gas kainos.
+
+Paskutinio vietinio paleidimo pavyzdys:
+
+| Veiksmas | Sutarties funkcija | Keičiami duomenys | gasUsed | Gas kaina (gwei) | Mokestis (ETH) |
+| --- | --- | --- | ---: | ---: | ---: |
+| Bilieto pirkimas | buyTicket() | Bilietas, parduotų bilietų skaičius, escrow | 92490 | 0.975362911 | 0.00009021131563839 |
+| Įėjimo atidarymas | openAdmission() | Renginio būsena | 45080 | 0.853818428 | 0.00003849013473424 |
+| Bilieto patikra | validateTicket(attendee) | Dalyvio bilieto būsena | 30865 | 0.7472515 | 0.0000230639175475 |
 ## Paleidimas
 
 Su Node.js 24 iš projekto šaknies paleisk vietinį tinklą.

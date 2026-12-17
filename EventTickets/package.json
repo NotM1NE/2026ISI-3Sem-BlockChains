@@ -6,7 +6,8 @@
   "scripts": {
     "node": "hardhat node --hostname 127.0.0.1",
     "deploy": "node scripts/deploy.js",
-    "test": "hardhat compile && node --test"
+    "test": "hardhat compile && node --test",
+    "gas": "node scripts/gas-analysis.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "4.2.3",
