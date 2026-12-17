@@ -1,6 +1,6 @@
 # Renginio bilietai
 
-4 praktinis darbas · v0.2
+4 praktinis darbas · v0.3
 
 Sutartis valdo vieno renginio bilietus. Viena piniginė gali nusipirkti vieną bilietą, kol yra laisvų vietų. Bilietą galima panaudoti vieną kartą.
 
@@ -71,10 +71,28 @@ Naudotos versijos yra Node.js 24, Hardhat 3.25.0, Solidity 0.8.28, Next.js 16.5.
 3. Organizatorius užbaigia renginį (`finishEvent`) ir atsiima įplaukas (`withdrawProceeds`).
 4. Įdiek naują sutartį. Dalyviui nusipirkus bilietą, organizatorius atšaukia renginį (`cancelEvent`), o dalyvis atsiima mokėjimą (`claimRefund`).
 
-Iš `EventTickets` paleisk `npm.cmd test`. Testai tikrina sėkmingą eigą, teises, kainą ir vietų limitą bei pinigų grąžinimą.
+Iš `EventTickets` paleisk `npm.cmd test` sutarties testams. Iš `EventTickets/web` tą pačią komandą paleisk piniginės klaidų testams.
 
 Naršyklės bandyme su bandomuoju EIP-1193 teikėju patikrintas tinklo ir paskyros keitimas, transakcijos atmetimas, pirkimas, įėjimas, įplaukų išmokėjimas ir grąžinimas. „Next.js“ build praėjo.
 
+- [Nupirktas bilietas kompiuterio ekrane](EventTickets/docs/bilietas.png)
+- [Grąžintas mokėjimas telefono ekrane](EventTickets/docs/grazinimas.png)
+
+## v0.3 DI peržiūra
+
+Prieš peržiūrą v0.2 užfiksuota žyma `task-4-v0.2`. Peržiūrai naudotas „OpenAI Codex“ (GPT-6).
+
+- **Piniginės klaida.** „Ką rodyti, kai Hardhat grąžina `Nonce too high`?“ v0.2 rodė bendrą klaidą. v0.3 iš RPC pranešimo paima skaičių, kurio laukia vietinis tinklas, ir nurodo jį įrašyti į „MetaMask“ lauką „Custom nonce“. Kai RPC skaičiaus nepateikia, rodoma tik klaidos priežastis.
+- **Išmokėjimo teisės.** „Ar svetima paskyra gali atsiimti įplaukas ir ar atmestas kvietimas keičia apskaitą?“ Sutartis jau atmeta tokį kvietimą su `OrganizerOnly`. Pridėtas testas tikrina, kad po atmetimo liktų ta pati apskaitoma suma ir tas pats sutarties ETH balansas.
+
+Abi versijos tikrintos su Node.js 24.19.0. Į v0.2 žymos kopiją įdėti du v0.3 testų failai (`EventTickets/test/EventTickets.test.js` ir `EventTickets/web/checks/wallet-errors.mjs`). Abiejose versijose sutarties testai paleisti su `npm.cmd test` naujame „Hardhat“ tinkle atmintyje. Piniginės klaidų testai paleisti iš `EventTickets/web` su `node --test checks/wallet-errors.mjs`, naudojant tuos pačius RPC klaidų pavyzdžius.
+
+| Patikra | v0.2 | v0.3 |
+| --- | --- | --- |
+| Sutarties testai | 5 iš 5 | 5 iš 5 |
+| Piniginės klaidų testai | 1 iš 4. Trys `nonce` atvejai grąžino bendrą tekstą. | 4 iš 4 |
+
+Naršyklės bandyme Hardhat atmetė transakciją su `nonce 1`, kai laukė `nonce 0`. Puslapis parodė `nonce 0`, parduotų bilietų skaičius liko 0, o pakartotas pirkimas pavyko. Galutinė versija pažymėta `task-4-v0.3`.
 
 ## Šaltiniai ir DI
 
