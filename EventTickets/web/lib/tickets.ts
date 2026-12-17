@@ -155,6 +155,8 @@ const contractErrors: Readonly<Record<string, string>> = {
 
 type WalletError = {
   code?: number | string;
+  message?: string;
+  shortMessage?: string;
   data?: string | { data?: string; originalError?: WalletError };
   info?: { error?: WalletError };
 };
@@ -171,9 +173,24 @@ export function describeWalletError(error: unknown, abi?: InterfaceAbi) {
   if (code === 4001 || code === "ACTION_REJECTED") return "Veiksmą atmetei MetaMask piniginėje.";
   if (code === -32002) return "MetaMask jau laukia atsakymo. Atidaryk piniginę ir patvirtink arba atmesk veiksmą.";
   if (code === "INSUFFICIENT_FUNDS") return "Paskyroje trūksta testinio ETH.";
+
+  const details = error as WalletError | null;
+  const rpcError = details?.info?.error;
+  const messages = [rpcError, details].flatMap((entry) => {
+    const data = entry?.data;
+    return [entry?.message, entry?.shortMessage, typeof data === "object" ? data?.originalError?.message : undefined];
+  }).filter((message) => typeof message === "string").join("\n");
+
+  if (/\bnonce too high\b/i.test(messages)) {
+    const expected = messages.match(/\bexpected nonce (?:to be )?(\d+)\b/i)?.[1];
+    if (expected !== undefined) {
+      return `Vietinis tinklas laukia nonce ${expected}. Pakartok veiksmą ir MetaMask transakcijos lange įrašyk šį skaičių į „Custom nonce“.`;
+    }
+    return "MetaMask parinko per didelį transakcijos numerį (nonce). Jei perkrovei vietinį tinklą, patikrink piniginės transakcijų istoriją.";
+  }
+
   if (abi) {
-    const details = error as WalletError | null;
-    for (const data of [details?.data, details?.info?.error?.data]) {
+    for (const data of [details?.data, rpcError?.data]) {
       const hex = typeof data === "string" ? data : data?.data;
       if (!hex) continue;
       try {
